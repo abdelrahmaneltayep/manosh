@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LockedFeatures } from "../components/LockedFeatures";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
 import {
@@ -508,6 +509,7 @@ export default function Settings() {
             </InlineStack>
           </BlockStack>
         </Card>
+        <LockedFeatures group="settings" />
       </BlockStack>
     </Page>
   );

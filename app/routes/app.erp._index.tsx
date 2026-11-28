@@ -20,7 +20,6 @@ import {
   Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
-import { SectionTabs } from "../components/SectionTabs";
 import { ConfirmAction } from "../components/ConfirmAction";
 import { DisclosureCard } from "../components/DisclosureCard";
 import { supportEmail } from "../lib/support-email.server";
@@ -139,9 +138,9 @@ export default function Erp() {
 
   if (!data.isGrowth) {
     return (
-      <Page>
+      <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
         <TitleBar title="ERP sync" />
-        <SectionTabs active="erp" />
+        
         <Banner tone="info" title={`ERP & inventory sync — upgrade to ${minimumPlanName("erpSync")}`}>
           <p>
             Keep stock accurate and export orders to your ERP/WMS (webhook, SFTP,
@@ -285,12 +284,13 @@ export default function Erp() {
 
   return (
     <Page
+      backAction={{ content: "Integrations", url: "/app/integrations" }}
       primaryAction={
         c ? { content: "Run export now", onAction: runExport, loading: busyIntent === "run-export" } : undefined
       }
     >
       <TitleBar title="ERP sync" />
-      <SectionTabs active="erp" />
+      
       <BlockStack gap="500">
         {actionData?.ok === true && <Banner tone="success" title={actionData.message} />}
         {actionData?.ok === false && <Banner tone="critical" title={actionData.error} />}

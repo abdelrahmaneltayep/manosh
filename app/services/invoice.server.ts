@@ -1,4 +1,5 @@
 import type { Invoice } from "@prisma/client";
+import { sumRevenue } from "./dashboard.server";
 import prisma from "../db.server";
 import { appendEvent } from "./events.server";
 import { agingBucket, bucketInvoices, type AgingTotals } from "../lib/aging";
@@ -222,4 +223,40 @@ export async function getAgingReport(shopDomain: string, now: Date = new Date())
 
   rows.sort((a, b) => b.outstanding - a.outstanding);
   return { totals: shopTotals, rows };
+}
+
+// --- credit summary (Phase 4) ----------------------------------------------------
+
+export interface CreditSummaryBucket {
+  count: number;
+  /** The stored invoice amounts added exactly, per currency (largest first). */
+  totals: Array<{ amount: string; currencyCode: string }>;
+}
+
+export interface CreditSummary {
+  outstanding: CreditSummaryBucket;
+  overdue: CreditSummaryBucket;
+  dueIn7Days: CreditSummaryBucket;
+}
+
+export const DUE_SOON_DAYS = 7;
+
+/**
+ * Outstanding, Overdue and Due in 7 days, from the amounts stored on each
+ * invoice when it was raised (Shopify's order total). Nothing is recalculated:
+ * the only operation is exact decimal addition of those stored amounts.
+ */
+export async function getCreditSummary(shopDomain: string, now: Date = new Date()): Promise<CreditSummary> {
+  const invoices = await prisma.invoice.findMany({
+    where: { company: { shop: { shopifyDomain: shopDomain } }, status: { in: ["OPEN", "OVERDUE"] } },
+    select: { amount: true, currency: true, dueDate: true, status: true },
+  });
+  const soon = new Date(now.getTime() + DUE_SOON_DAYS * 86_400_000);
+  const bucket = (rows: typeof invoices): CreditSummaryBucket => ({
+    count: rows.length,
+    totals: sumRevenue(rows.map((r) => ({ total: r.amount.toString(), currencyCode: r.currency }))),
+  });
+  const overdue = invoices.filter((i) => i.status === "OVERDUE" || i.dueDate < now);
+  const dueIn7Days = invoices.filter((i) => i.status === "OPEN" && i.dueDate >= now && i.dueDate <= soon);
+  return { outstanding: bucket(invoices), overdue: bucket(overdue), dueIn7Days: bucket(dueIn7Days) };
 }

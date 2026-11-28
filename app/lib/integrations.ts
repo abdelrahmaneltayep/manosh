@@ -1,0 +1,79 @@
+// Settings › Integrations (Phase 4): one row per integration with its status
+// and the plan that includes it. Pure and client-safe.
+import { featureAvailable, minimumPlanName, type PlanFeature } from "./plan-features";
+import type { PlanHandle } from "./billing-v3";
+
+export interface IntegrationInput {
+  plan: PlanHandle;
+  flags: { erp: boolean; accounting: boolean };
+  emailConnected: boolean;
+  claudeEnabled: boolean;
+  accounting: { provider: string; status: string } | null;
+  erp: { kind: string; status: string } | null;
+}
+
+export interface IntegrationRow {
+  id: "email" | "claude" | "accounting" | "erp";
+  name: string;
+  what: string;
+  /** "Every plan", or the plan that includes it. */
+  planLabel: string;
+  status: "Connected" | "Not connected" | "On" | "Off" | "Paused" | "Needs a plan";
+  tone: "success" | "attention" | "warning" | undefined;
+  action: { content: string; url: string };
+}
+
+function gated(feature: PlanFeature, plan: PlanHandle) {
+  return { allowed: featureAvailable(feature, plan), planLabel: minimumPlanName(feature) };
+}
+
+export function integrationRows(i: IntegrationInput): IntegrationRow[] {
+  const rows: IntegrationRow[] = [
+    {
+      id: "email",
+      name: "Email (Postmark)",
+      what: "Sends quotes, reminders and alerts from your store’s name. Replies go to your store.",
+      planLabel: "Every plan",
+      status: i.emailConnected ? "Connected" : "Not connected",
+      tone: i.emailConnected ? "success" : "attention",
+      action: { content: "Notifications", url: "/app/notifications" },
+    },
+  ];
+  const claude = gated("draftWithClaude", i.plan);
+  rows.push({
+    id: "claude",
+    name: "Claude",
+    what: "Drafts prices, messages and order reads for you to check. Nothing is sent without your click.",
+    planLabel: claude.planLabel,
+    status: !claude.allowed ? "Needs a plan" : i.claudeEnabled ? "On" : "Off",
+    tone: !claude.allowed ? undefined : i.claudeEnabled ? "success" : undefined,
+    action: claude.allowed ? { content: "Settings", url: "/app/settings" } : { content: "Compare plans", url: "/app/plans" },
+  });
+  if (i.flags.accounting) {
+    const a = gated("accountingSync", i.plan);
+    const paused = Boolean(i.accounting) && !a.allowed;
+    rows.push({
+      id: "accounting",
+      name: i.accounting ? `Accounting (${i.accounting.provider === "XERO" ? "Xero" : "QuickBooks Online"})` : "Accounting (QuickBooks Online or Xero)",
+      what: "Sends invoices and payments to your books.",
+      planLabel: a.planLabel,
+      status: paused ? "Paused" : !a.allowed ? "Needs a plan" : i.accounting?.status === "CONNECTED" ? "Connected" : i.accounting ? "Paused" : "Not connected",
+      tone: paused ? "warning" : i.accounting?.status === "CONNECTED" && a.allowed ? "success" : undefined,
+      action: { content: i.accounting ? "Manage" : a.allowed ? "Connect" : "Learn more", url: "/app/accounting" },
+    });
+  }
+  if (i.flags.erp) {
+    const e = gated("erpSync", i.plan);
+    const paused = Boolean(i.erp) && !e.allowed;
+    rows.push({
+      id: "erp",
+      name: "ERP or warehouse",
+      what: "Keeps stock in step and sends orders to your ERP.",
+      planLabel: e.planLabel,
+      status: paused ? "Paused" : !e.allowed ? "Needs a plan" : i.erp?.status === "CONNECTED" ? "Connected" : i.erp ? "Paused" : "Not connected",
+      tone: paused ? "warning" : i.erp?.status === "CONNECTED" && e.allowed ? "success" : undefined,
+      action: { content: i.erp ? "Manage" : e.allowed ? "Connect" : "Learn more", url: "/app/erp" },
+    });
+  }
+  return rows;
+}

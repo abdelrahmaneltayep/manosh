@@ -22,6 +22,8 @@ import { requireBilling } from "../services/billing.server";
 import { featureAccess, GROWTH_PLAN } from "../lib/billing";
 import { appendEvent } from "../services/events.server";
 import { getAnalytics } from "../services/quote-analytics.server";
+import { getDashboardMetrics } from "../services/dashboard.server";
+import { formatDuration } from "../lib/format";
 import { MIN_QUOTES_FOR_ANALYTICS } from "../lib/analytics-quotes";
 import { claudeAccess, CLAUDE_UNAVAILABLE_COPY, CLAUDE_UPGRADE_COPY, CLAUDE_TRIAL_ENDED_COPY, type ClaudeAccess } from "../config/plans";
 import { requireClaudeAccess } from "../services/claude-access.server";
@@ -44,16 +46,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     select: { id: true, plan: true, legacyPlan: true, claudeTrialStartedAt: true, claudeEnabled: true },
   });
   const access = claudeAccess(shop ?? { plan: "FREE" }, new Date());
+  // Three real numbers every plan sees (from the event log; nothing estimated).
+  const m = shop ? await getDashboardMetrics(shop.id) : null;
+  const basics = {
+    quotesSent: m?.quotesSent ?? 0,
+    orders: m?.ordersCount ?? 0,
+    medianTimeToQuoteMs: m?.medianTimeToQuoteMs ?? null,
+  };
 
   if (!isGrowth) {
-    return { locked: true as const, range, analytics: null, minQuotes: MIN_QUOTES_FOR_ANALYTICS, access };
+    return { locked: true as const, range, analytics: null, minQuotes: MIN_QUOTES_FOR_ANALYTICS, access, basics };
   }
 
   const analytics = await getAnalytics(session.shop, range);
   if (shop && analytics && analytics.count >= MIN_QUOTES_FOR_ANALYTICS) {
     await appendEvent({ shopId: shop.id, type: "ANALYTICS_VIEWED", entityType: "Shop", entityId: shop.id, payload: { range } });
   }
-  return { locked: false as const, range, analytics, minQuotes: MIN_QUOTES_FOR_ANALYTICS, access };
+  return { locked: false as const, range, analytics, minQuotes: MIN_QUOTES_FOR_ANALYTICS, access, basics };
 };
 
 type InsightResult =
@@ -157,6 +166,36 @@ function WinRateInsight({ range, access }: { range: number; access: Pick<ClaudeA
   );
 }
 
+/** Every plan: quotes sent, orders from quotes, and how fast quotes go out. */
+function Basics({ basics }: { basics: { quotesSent: number; orders: number; medianTimeToQuoteMs: number | null } }) {
+  return (
+    <Card>
+      <BlockStack gap="300">
+        <Text as="h2" variant="headingMd">
+          At a glance
+        </Text>
+        <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
+          <BlockStack gap="100">
+            <Text as="span" tone="subdued">Quotes sent</Text>
+            <Text as="p" variant="headingLg">{String(basics.quotesSent)}</Text>
+          </BlockStack>
+          <BlockStack gap="100">
+            <Text as="span" tone="subdued">Orders from quotes</Text>
+            <Text as="p" variant="headingLg">{String(basics.orders)}</Text>
+          </BlockStack>
+          <BlockStack gap="100">
+            <Text as="span" tone="subdued">Median time to send a quote</Text>
+            <Text as="p" variant="headingLg">{basics.medianTimeToQuoteMs == null ? "—" : formatDuration(basics.medianTimeToQuoteMs)}</Text>
+          </BlockStack>
+        </InlineGrid>
+        <Text as="p" tone="subdued" variant="bodySm">
+          Since you installed Mannon.
+        </Text>
+      </BlockStack>
+    </Card>
+  );
+}
+
 export default function Analytics() {
   const data = useLoaderData<typeof loader>();
 
@@ -165,20 +204,21 @@ export default function Analytics() {
       <Page>
         <TitleBar title="Analytics" />
         <BlockStack gap="400">
-          <Banner tone="warning" title="Quote analytics is a Growth feature">
-            <p>See win rate, average discount, time-to-close, and your open pipeline. Upgrade to Growth to unlock it.</p>
-            <Box paddingBlockStart="200"><Button url={upgradeUrl("growth")} variant="primary">Upgrade to Growth</Button></Box>
-          </Banner>
-          <Box>
-            <div style={{ filter: "blur(5px)", opacity: 0.6, pointerEvents: "none", userSelect: "none" }}>
-              <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="300">
-                <Kpi label="Win rate" value="62%" spark={[3, 5, 4, 6, 7, 6, 8]} />
-                <Kpi label="Avg discount" value="11%" spark={[6, 6, 5, 7, 6, 6, 5]} tone="#A8D423" />
-                <Kpi label="Avg time to close" value="1.8d" spark={[5, 4, 4, 3, 4, 3, 3]} />
-                <Kpi label="Open pipeline" value="SAR 84,200" spark={[2, 4, 5, 6, 7, 9, 11]} tone="#A8D423" />
-              </InlineGrid>
-            </div>
-          </Box>
+          <Basics basics={data.basics} />
+          <Card>
+            <BlockStack gap="200">
+              <InlineStack align="space-between" blockAlign="center">
+                <Text as="h2" variant="headingMd">Win rate, discounts and pipeline</Text>
+                <Badge>Growth</Badge>
+              </InlineStack>
+              <Text as="p" tone="subdued">
+                Growth adds your win rate, average discount, time to close and open pipeline over 30 or 90 days.
+              </Text>
+              <InlineStack>
+                <Button url={upgradeUrl("growth")}>Compare plans</Button>
+              </InlineStack>
+            </BlockStack>
+          </Card>
         </BlockStack>
       </Page>
     );
@@ -196,6 +236,8 @@ export default function Analytics() {
     return (
       <Page>
         <TitleBar title="Analytics" />
+        <BlockStack gap="400">
+        <Basics basics={data.basics} />
         <Card>
           <EmptyState heading="Come back after a few quotes" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
             <p>
@@ -204,6 +246,7 @@ export default function Analytics() {
             </p>
           </EmptyState>
         </Card>
+        </BlockStack>
       </Page>
     );
   }
@@ -216,6 +259,7 @@ export default function Analytics() {
     <Page>
       <TitleBar title="Analytics" />
       <BlockStack gap="500">
+        <Basics basics={data.basics} />
         <InlineStack align="space-between" blockAlign="center">
           <Text as="h2" variant="headingMd">Last {data.range} days</Text>
           <InlineStack gap="200">

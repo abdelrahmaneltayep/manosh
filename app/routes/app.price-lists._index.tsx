@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LockedFeatures } from "../components/LockedFeatures";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
 import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
@@ -226,6 +227,7 @@ export default function PriceLists() {
             </Text>
           </BlockStack>
         </DisclosureCard>
+        <LockedFeatures group="pricing" />
       </BlockStack>
     </Page>
   );

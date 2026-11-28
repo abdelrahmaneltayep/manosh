@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LockedFeatures } from "../components/LockedFeatures";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { useActionData, useFetcher, useLoaderData, useSearchParams } from "@remix-run/react";
 import {
@@ -396,6 +397,7 @@ export default function BuyersPage() {
           </Text>
         )}
         {view === "all" && <RelationshipInsights companies={companies} access={access} />}
+        <LockedFeatures group="buyers" />
       </BlockStack>
     </Page>
   );

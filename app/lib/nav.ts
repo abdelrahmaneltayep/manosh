@@ -1,3 +1,5 @@
+import { featureAvailable, minimumPlanName, type PlanFeature } from "./plan-features";
+import type { PlanHandle } from "./billing-v3";
 // Which admin nav links to show. Every feature route below `throw`s a 404 (or
 // renders a disabled state) when its flag is off; linking to a disabled one from
 // the NavMenu makes the embedded app show "Something went wrong" on tab click
@@ -69,6 +71,11 @@ export interface SectionTab {
   url: string;
   /** Feature-flag gate; omit for always-on core tabs (Quotes, Buyers, General). */
   flag?: keyof NavFlags;
+  /** The plan feature the page needs (lib/plan-features.ts). Below it, the tab
+   *  leaves the tab bar and the section's locked-feature card lists it instead. */
+  feature?: PlanFeature;
+  /** One line on what it does, for the locked-feature card. */
+  pitch?: string;
 }
 
 /** Tabs per parent group, in display order. First entry = the group's default. */
@@ -79,7 +86,7 @@ export const SECTION_GROUPS: Record<string, SectionTab[]> = {
   quotes: [
     { id: "quotes", label: "Quotes", url: "/app/quotes" },
     { id: "requests", label: "Requests", url: "/app/quote-requests", flag: "quoteRequests" },
-    { id: "offers", label: "Offers", url: "/app/quotes?view=offers", flag: "offers" },
+    { id: "offers", label: "Offers", url: "/app/quotes?view=offers", flag: "offers", feature: "makeAnOffer", pitch: "Let buyers name their price, answered by your margin rules." },
     { id: "followups", label: "Follow-ups", url: "/app/quotes?view=waiting", flag: "followups" },
   ],
   // Quote forms — "capture demand on my storefront".
@@ -91,15 +98,15 @@ export const SECTION_GROUPS: Record<string, SectionTab[]> = {
   pricing: [
     { id: "price-lists", label: "Price lists", url: "/app/price-lists", flag: "priceLists" },
     { id: "catalogs", label: "Catalogs", url: "/app/catalogs", flag: "catalogs" },
-    { id: "catalog-sharing", label: "Catalog sharing", url: "/app/catalog-sharing", flag: "catalogSharing" },
-    { id: "price-rules", label: "Price rules", url: "/app/price-rules", flag: "priceRules" },
+    { id: "catalog-sharing", label: "Catalog sharing", url: "/app/catalog-sharing", flag: "catalogSharing", feature: "catalogSharing", pitch: "A public catalog page new buyers can browse and ask to join." },
+    { id: "price-rules", label: "Price rules", url: "/app/price-rules", flag: "priceRules", feature: "priceRules", pitch: "Hide prices or Add to cart from the visitors you choose." },
     { id: "order-rules", label: "Order rules", url: "/app/order-rules", flag: "orderRules" },
   ],
   // Buyers — "onboard and look after B2B accounts" (applications → accounts → reps → credit).
   buyers: [
     { id: "buyers", label: "Buyers", url: "/app/buyers" },
-    { id: "reps", label: "Reps", url: "/app/reps", flag: "reps" },
-    { id: "credit", label: "Credit", url: "/app/credit", flag: "credit" },
+    { id: "reps", label: "Reps", url: "/app/reps", flag: "reps", feature: "salesReps", pitch: "Give sales reps a login for the accounts they look after." },
+    { id: "credit", label: "Credit", url: "/app/credit", flag: "credit", feature: "netTerms", pitch: "Net terms, credit limits and invoices with due dates." },
   ],
   // Settings — "set it up once".
   settings: [
@@ -107,13 +114,29 @@ export const SECTION_GROUPS: Record<string, SectionTab[]> = {
     { id: "notifications", label: "Notifications", url: "/app/notifications" },
     { id: "payments", label: "Payments", url: "/app/payments", flag: "payments" },
     { id: "tax", label: "Tax & VAT", url: "/app/tax", flag: "tax" },
-    { id: "erp", label: "ERP sync", url: "/app/erp", flag: "erp" },
-    { id: "accounting", label: "Accounting", url: "/app/accounting", flag: "accounting" },
-    { id: "agency", label: "Agency", url: "/app/agency", flag: "agency" },
+    // Email, Claude, accounting and ERP on one page, each with its plan (Phase 4).
+    { id: "integrations", label: "Integrations", url: "/app/integrations" },
+    { id: "agency", label: "Agency", url: "/app/agency", flag: "agency", feature: "agency", pitch: "Manage several stores under one white-labelled portal." },
   ],
 };
 
 /** Which group a tab id belongs to. */
+export interface LockedTab {
+  id: string;
+  label: string;
+  url: string;
+  pitch: string;
+  /** The plan that includes it, e.g. "Growth". */
+  planName: string;
+}
+
+/** Tabs in a group whose feature is on in this app but not in the store's plan. Pure. */
+export function lockedTabs(group: string, flags: NavFlags | undefined, plan: PlanHandle): LockedTab[] {
+  return (SECTION_GROUPS[group] ?? [])
+    .filter((t) => t.feature && (!t.flag || flags?.[t.flag]) && !featureAvailable(t.feature, plan))
+    .map((t) => ({ id: t.id, label: t.label, url: t.url, pitch: t.pitch ?? "", planName: minimumPlanName(t.feature!) }));
+}
+
 export const GROUP_OF_TAB: Record<string, string> = Object.fromEntries(
   Object.entries(SECTION_GROUPS).flatMap(([group, tabs]) => tabs.map((t) => [t.id, group])),
 );

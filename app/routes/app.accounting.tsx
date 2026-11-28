@@ -18,7 +18,6 @@ import {
   EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
-import { SectionTabs } from "../components/SectionTabs";
 import { ConfirmAction } from "../components/ConfirmAction";
 import { DisclosureCard } from "../components/DisclosureCard";
 import { authenticate } from "../shopify.server";
@@ -203,9 +202,9 @@ export default function Accounting() {
 
   if (!data.unlocked) {
     return (
-      <Page>
+      <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
         <TitleBar title="Accounting" />
-        <SectionTabs active="accounting" />
+        
         <Banner tone="info" title={`Connect your accounting — upgrade to ${minimumPlanName("accountingSync")}`}>
           <p>
             Push every Mannon invoice and payment into QuickBooks Online or Xero
@@ -239,9 +238,9 @@ export default function Accounting() {
   }
 
   return (
-    <Page>
+    <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
       <TitleBar title="Accounting" />
-      <SectionTabs active="accounting" />
+      
       <BlockStack gap="500">
         {oauth && (
           <Banner tone={oauth.tone} title={oauth.title} onDismiss={dismissOauth}>

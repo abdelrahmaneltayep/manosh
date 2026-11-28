@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
+import { LockedFeatures } from "../components/LockedFeatures";
 import { useEffect, useState } from "react";
 import { useActionData, useLoaderData, useNavigate, useNavigation, useSearchParams, useSubmit } from "@remix-run/react";
 import {
@@ -66,7 +67,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     quotes,
     usage,
     quoteOpsEnabled: QUOTE_OPS_ENABLED() && isGrowthTier(shop?.plan),
-    views: { offers: flags.offers, followups: flags.followups },
+    // The Offers view only where the plan includes Make an Offer; otherwise the
+    // locked-feature card below lists it.
+    views: { offers: offersUnlocked, followups: flags.followups },
     offersUnlocked,
     offers,
     // Bulk reminders need follow-ups on and an email sender connected.
@@ -331,6 +334,7 @@ export default function QuotesInbox() {
             </>
           )}
         </Card>
+        <LockedFeatures group="quotes" />
       </BlockStack>
     </Page>
   );

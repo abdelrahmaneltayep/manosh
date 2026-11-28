@@ -5,6 +5,7 @@ import {
   firstEnabledTabUrl,
   SECTION_GROUPS,
   GROUP_OF_TAB,
+  lockedTabs,
   type NavFlags,
 } from "./nav";
 
@@ -121,16 +122,34 @@ describe("firstEnabledTabUrl", () => {
 describe("SECTION_GROUPS integrity (tab bar ↔ nav share one source)", () => {
   it("every page is represented across the 5 tabbed groups + 2 standalone", () => {
     const tabIds = Object.values(SECTION_GROUPS).flat().map((t) => t.id);
-    // 4 quotes + 2 forms + 5 pricing + 3 buyers + 7 settings = 21 tabs.
+    // 4 quotes + 2 forms + 5 pricing + 3 buyers + 6 settings = 20 tabs (ERP and
+    // Accounting are rows on the Integrations page).
     // Applications is now the Pending view of Buyers (Phase 4); Analytics +
     // Pricing plans are the 2 standalone parents (not tabs).
-    expect(tabIds.length).toBe(21);
-    expect(new Set(tabIds).size).toBe(21); // no dup ids
+    expect(tabIds.length).toBe(20);
+    expect(new Set(tabIds).size).toBe(20); // no dup ids
   });
 
   it("GROUP_OF_TAB resolves every tab id back to its group", () => {
     for (const [group, tabs] of Object.entries(SECTION_GROUPS)) {
       for (const t of tabs) expect(GROUP_OF_TAB[t.id]).toBe(group);
     }
+  });
+});
+
+describe("locked tabs (Phase 4: one card instead of upgrade-only tabs)", () => {
+  const all = ALL_ON;
+  it("lists the features a plan doesn't include, with the plan that does", () => {
+    expect(lockedTabs("buyers", all, "free").map((t) => [t.id, t.planName])).toEqual([["reps", "Scale"], ["credit", "Growth"]]);
+    expect(lockedTabs("buyers", all, "growth").map((t) => t.id)).toEqual(["reps"]);
+    expect(lockedTabs("buyers", all, "scale")).toEqual([]);
+    expect(lockedTabs("pricing", all, "free").map((t) => t.id)).toEqual(["catalog-sharing", "price-rules"]);
+    expect(lockedTabs("pricing", all, "starter").map((t) => t.id)).toEqual(["catalog-sharing"]);
+  });
+  it("leaves out features that aren't switched on in this app", () => {
+    expect(lockedTabs("buyers", { ...all, reps: false }, "free").map((t) => t.id)).toEqual(["credit"]);
+  });
+  it("every locked tab explains itself in one line", () => {
+    for (const group of Object.keys(SECTION_GROUPS)) for (const t of lockedTabs(group, all, "free")) expect(t.pitch.length).toBeGreaterThan(10);
   });
 });

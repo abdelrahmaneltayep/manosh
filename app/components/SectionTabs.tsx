@@ -1,6 +1,7 @@
 import { useNavigate, useRouteLoaderData } from "@remix-run/react";
 import { Tabs } from "@shopify/polaris";
-import { SECTION_GROUPS, GROUP_OF_TAB, type NavFlags } from "../lib/nav";
+import { SECTION_GROUPS, GROUP_OF_TAB, lockedTabs, type NavFlags } from "../lib/nav";
+import type { PlanHandle } from "../lib/billing-v3";
 
 /**
  * In-page tab bar for the merged information architecture (NAV-MIGRATION.md):
@@ -16,13 +17,16 @@ import { SECTION_GROUPS, GROUP_OF_TAB, type NavFlags } from "../lib/nav";
  */
 export function SectionTabs({ active }: { active: string }) {
   const navigate = useNavigate();
-  const shell = useRouteLoaderData("routes/app") as { nav?: NavFlags } | undefined;
+  const shell = useRouteLoaderData("routes/app") as { nav?: NavFlags; plan?: PlanHandle } | undefined;
   const flags = shell?.nav;
 
   const group = GROUP_OF_TAB[active];
   const items = group ? SECTION_GROUPS[group] : [];
   // Show a tab when it's the active one, is core (no flag), or its flag is on.
-  const shown = items.filter((t) => t.id === active || !t.flag || flags?.[t.flag]);
+  // A tab for a feature outside the plan leaves the bar: the section's
+  // locked-feature card lists it instead (it stays when it's the open page).
+  const locked = new Set(shell?.plan ? lockedTabs(group, flags, shell.plan).map((t) => t.id) : []);
+  const shown = items.filter((t) => t.id === active || ((!t.flag || flags?.[t.flag]) && !locked.has(t.id)));
   if (shown.length <= 1) return null; // nothing to switch between
 
   const selected = Math.max(0, shown.findIndex((t) => t.id === active));

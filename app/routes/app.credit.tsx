@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getCreditSummary } from "../services/invoice.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
 import {
@@ -59,6 +60,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const growth = featureAccess(status, GROWTH_PLAN).allowed;
 
   const invoices = enabled ? await listRecentInvoicesForShop(session.shop) : [];
+  // Outstanding / Overdue / Due in 7 days, from the stored invoice amounts.
+  const summary = enabled ? await getCreditSummary(session.shop) : null;
   // Credit limits, aging, and profiles are Growth-only.
   const aging = enabled && growth ? await getAgingReport(session.shop) : null;
   const companies = enabled && growth ? await listCompaniesWithCredit(session.shop) : [];
@@ -74,6 +77,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     growth,
     access,
     aging,
+    summary,
     companies,
     termOptions: [...TERM_OPTIONS] as number[],
     invoices: invoices.map((i) => ({
@@ -283,6 +287,40 @@ export default function Credit() {
         )}
         {actionData && actionData.ok && !("kind" in actionData) && (
           <Banner tone="success" title={actionData.message} />
+        )}
+
+        {data.summary && (data.summary.outstanding.count > 0 || data.invoices.length > 0) && (
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">
+                Money owed to you
+              </Text>
+              <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
+                {([
+                  ["Outstanding", data.summary.outstanding],
+                  ["Overdue", data.summary.overdue],
+                  ["Due in 7 days", data.summary.dueIn7Days],
+                ] as const).map(([label, b]) => (
+                  <Box key={label} background="bg-surface-secondary" borderRadius="200" padding="300">
+                    <BlockStack gap="100">
+                      <Text as="p" tone={label === "Overdue" && b.count > 0 ? "critical" : "subdued"} variant="bodySm">
+                        {label}
+                      </Text>
+                      <Text as="p" variant="headingLg">
+                        {b.totals.length ? b.totals.map((t) => formatMoney(t.amount, t.currencyCode)).join(" + ") : "—"}
+                      </Text>
+                      <Text as="p" tone="subdued" variant="bodySm">
+                        {`${b.count} invoice${b.count === 1 ? "" : "s"}`}
+                      </Text>
+                    </BlockStack>
+                  </Box>
+                ))}
+              </InlineGrid>
+              <Text as="p" tone="subdued" variant="bodySm">
+                From the amount on each invoice when it was raised (Shopify’s order total).
+              </Text>
+            </BlockStack>
+          </Card>
         )}
 
         {/* 1. Aging summary (Growth) — what's owed, at a glance */}

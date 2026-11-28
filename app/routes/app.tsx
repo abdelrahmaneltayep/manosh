@@ -1,4 +1,6 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
+import prisma from "../db.server";
+import { shopPlanHandle } from "../lib/plan-features";
 import { Link, Outlet, useLoaderData, useRouteError } from "@remix-run/react";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { AppProvider } from "@shopify/shopify-app-remix/react";
@@ -14,7 +16,8 @@ export const links = () => [{ rel: "stylesheet", href: polarisStyles }];
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   // Session-token auth (BFS §3.1): every embedded route authenticates here (this
   // shell) and again in its own loader/action. No cookie-only admin routes.
-  await authenticate.admin(request);
+  const { session } = await authenticate.admin(request);
+  const shop = await prisma.shop.findUnique({ where: { shopifyDomain: session.shop }, select: { plan: true, legacyPlan: true } });
 
   // Only link to ENABLED features. A flag-gated route 404s when off, and linking
   // to it makes the embedded app throw "Something went wrong" on tab click
@@ -24,6 +27,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     nav: navFlags(process.env),
     // One switch for every "send" label in the admin (lib/email-delivery.ts).
     emailDelivery: emailDeliveryEnabled(),
+    // The store's plan, so tabs for features outside it become one locked-feature card.
+    plan: shopPlanHandle(shop),
   };
 };
 
