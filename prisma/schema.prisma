@@ -90,6 +90,7 @@ model Shop {
   stockOverrides        StockOverride[]
   currencyRates         CurrencyRate[]
   quoteRequests         QuoteRequest[]
+  quoteFiles            QuoteFile[]
   quoteForms            QuoteForm[]
   priceVisibilityRules  PriceVisibilityRule[]
   publicCatalogs        PublicCatalog[]
@@ -134,6 +135,7 @@ model QuoteRequest {
   status           QuoteRequestStatus  @default(NEW)
   convertedQuoteId String?             @unique // set on conversion → Quote.id
   convertedQuote   Quote?              @relation("QuoteFromRequest", fields: [convertedQuoteId], references: [id], onDelete: SetNull)
+  files            QuoteFile[] // Phase 4: files the buyer attached
   formId           String? // F24.1: the custom QuoteForm this submission used
   form             QuoteForm?          @relation("QuoteRequestForm", fields: [formId], references: [id], onDelete: SetNull)
   createdAt        DateTime            @default(now())
@@ -1172,6 +1174,7 @@ model Quote {
   formId         String? // F24.1: the QuoteForm the originating request used (carried on conversion)
   form           QuoteForm?          @relation("QuoteForm", fields: [formId], references: [id], onDelete: SetNull)
   lines          QuoteLine[]
+  files          QuoteFile[] // Phase 4: files from the storefront request
   aiSuggestions  QuoteAiSuggestion[]
   followups      QuoteFollowup[]
   paymentPlan    PaymentPlan?
@@ -1628,4 +1631,30 @@ enum EventType {
   QUOTE_PDF_GENERATED
   QUOTE_DUPLICATED
   QUOTE_IMPORTED
+}
+
+/// Phase 4: a file a buyer attached to a storefront quote request. Stored
+/// privately in the database (never public), served only through a short-lived
+/// signed link, deleted with the customer (GDPR redact) and the shop.
+model QuoteFile {
+  id          String        @id @default(cuid())
+  shopId      String
+  shop        Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  requestId   String?
+  request     QuoteRequest? @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  quoteId     String?
+  quote       Quote?        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  /// The uploader's email, so a GDPR redact or export finds the file.
+  email       String
+  /// The form field the file answered.
+  fieldKey    String
+  filename    String
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime      @default(now())
+
+  @@index([shopId, email])
+  @@index([requestId])
+  @@index([quoteId])
 }

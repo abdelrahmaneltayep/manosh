@@ -72,6 +72,7 @@ import { appendEvent } from "../services/events.server";
 import { getCatalog } from "../services/catalog.server";
 import { quoteTimelineSources, saveInternalNote, sendQuoteForShop } from "../services/quote-send.server";
 import { buildTimeline } from "../lib/quote-timeline";
+import { filesForQuote } from "../services/quote-files.server";
 import { parseAdjustments, readAdjustments, sendBlockedReason, sendLabel, type QuoteAdjustments } from "../lib/quote-adjustments";
 import { QUOTE_OPS_ENABLED } from "../lib/quote-ops";
 import {
@@ -119,6 +120,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     }
   }
   const timeline = buildTimeline(timelineSources.events, timelineSources.emails);
+  // Files the buyer attached, each with a download link that expires in 15 minutes.
+  const files = shopRow ? await filesForQuote(shopRow.id, quote.id, process.env.SHOPIFY_APP_URL || new URL(request.url).origin) : [];
   if (draftOrder?.invoiceSentAt) {
     timeline.unshift({ at: new Date(draftOrder.invoiceSentAt).toISOString(), text: "Invoice sent by Shopify" });
     timeline.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
@@ -152,6 +155,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       : null,
     suggestions,
     timeline,
+    files,
     draftOrder,
     draftOrderUnavailable,
     // Buyers can't make their own offer on a quote yet, so the reply is "Send quote".
@@ -494,7 +498,7 @@ function UpsellBundle({ quoteId }: { quoteId: string }) {
 }
 
 export default function QuoteDetail() {
-  const { quote, aiEnabled, access, quoteOpsEnabled, suggestions, replyLock, lastEmail, timeline, sendLabel: sendText, sendBlocked, draftOrder, draftOrderUnavailable } = useLoaderData<typeof loader>();
+  const { quote, aiEnabled, access, quoteOpsEnabled, suggestions, replyLock, lastEmail, timeline, sendLabel: sendText, sendBlocked, draftOrder, draftOrderUnavailable, files } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const aiFetcher = useFetcher<typeof action>();
@@ -1132,6 +1136,26 @@ export default function QuoteDetail() {
                   )}
                 </BlockStack>
               </Card>
+              {files.length > 0 && (
+                <Card>
+                  <BlockStack gap="200">
+                    <Text as="h2" variant="headingMd">Files from the buyer</Text>
+                    <BlockStack as="ul" gap="150">
+                      {files.map((f) => (
+                        <Box as="li" key={f.id}>
+                          <InlineStack align="space-between" blockAlign="center" gap="200" wrap={false}>
+                            <Text as="span" truncate>{`${f.filename} · ${formatBytes(f.size)}`}</Text>
+                            <Button variant="plain" url={f.url} target="_blank" accessibilityLabel={`Download ${f.filename}`}>
+                              Download
+                            </Button>
+                          </InlineStack>
+                        </Box>
+                      ))}
+                    </BlockStack>
+                    <Text as="p" tone="subdued" variant="bodySm">Links expire after 15 minutes. Reload the page for new ones.</Text>
+                  </BlockStack>
+                </Card>
+              )}
               <Card>
                 <BlockStack gap="200">
                   <Text as="h2" variant="headingMd">Notes</Text>
@@ -1264,6 +1288,13 @@ function AiSuggestionPanel({
  * renders (so the quote shows at once), from draftOrderCalculate or, once
  * ordered, the stored Shopify snapshot. Never computed in the app.
  */
+/** "1.2 MB" for a file size (display only). */
+function formatBytes(n: number): string {
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} bytes`;
+}
+
 /** Shopify's draft-order and payment status in plain words (display only). */
 function paymentStatus(d: { status: string; invoiceSentAt: string | null; order: { financialStatus: string | null } | null } | null) {
   if (!d) return null;

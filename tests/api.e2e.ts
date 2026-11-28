@@ -30,6 +30,35 @@ describe("public API", { tags: ["smoke", "api"] }, () => {
     expect([405, 400]).toContain(wrongMethod.status);
   });
 
+  test("/api/quote-request takes files as multipart, with CORS, and refuses oversized uploads", async ({ app }) => {
+    const url = new URL("/api/quote-request", app.baseUrl);
+    // A multipart submission for an unknown shop: a CORS-safe JSON refusal, never a 5xx.
+    const form = new FormData();
+    form.append("payload", JSON.stringify({ shop: "no-such-shop.myshopify.com", email: "a@b.co", lines: [{ sku: "A", quantity: 1 }], elapsedMs: 5000 }));
+    form.append("file:drawing", new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46])], { type: "application/pdf" }), "drawing.pdf");
+    const res = await fetch(url, { method: "POST", body: form });
+    expect(res.status).toBe(400);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.any(String) });
+
+    // Over the size cap: refused before the body is read.
+    const big = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=x", "content-length": String(40 * 1024 * 1024) },
+      body: "--x--",
+    }).catch(() => null);
+    if (big) {
+      expect(big.status).toBe(413);
+      expect(big.headers.get("access-control-allow-origin")).toBe("*");
+    }
+  });
+
+  test("/files/<id> refuses a link without a valid signature", async ({ app }) => {
+    const res = await fetch(new URL("/files/anything?expires=9999999999999&sig=forged", app.baseUrl));
+    expect(res.status).toBe(403);
+    expect(res.headers.get("cache-control")).toMatch(/no-store/);
+  });
+
   test("/api/account/quotes fails closed without a customer session token", async ({ app }) => {
     const res = await fetch(new URL("/api/account/quotes", app.baseUrl));
     // shopify-app-remix answers a missing/invalid customer-account token with

@@ -3,6 +3,12 @@
    button + modal, posts to the public API. Anti-spam: a hidden honeypot field +
    a render→submit elapsed timer. */
 (function () {
+  // Phase 4 file uploads: keep in step with app/lib/quote-files.ts.
+  var FILE_EXTS = ["pdf", "png", "jpg", "jpeg", "webp", "csv", "xlsx", "docx"];
+  var FILE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.docx";
+  var FILE_HELP = "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), up to 5 MB";
+  var FILE_MAX = 5 * 1024 * 1024;
+  var FILE_COUNT = 3;
   var root = document.querySelector("[data-mannon-qw]");
   if (!root) return;
 
@@ -77,7 +83,7 @@
       case "email": control = '<input type="email" name="' + name + '"' + req + ph + ">"; break;
       case "phone": control = '<input type="tel" name="' + name + '"' + req + ph + ">"; break;
       case "date": control = '<input type="date" name="' + name + '"' + req + ">"; break;
-      case "file": control = '<input type="file" name="' + name + '"' + req + ">"; break;
+      case "file": control = '<input type="file" name="' + name + '"' + req + ' accept="' + FILE_ACCEPT + '">' + '<small class="mannon-qw-help">' + FILE_HELP + "</small>"; break;
       case "product": control = '<input type="text" name="' + name + '"' + req + ph + ">"; break;
       default: control = '<input type="text" name="' + name + '"' + req + ph + ">";
     }
@@ -156,12 +162,13 @@
       e.preventDefault();
       var f = e.target;
       var custom = {};
+      var attached = [];
       var fieldDefs = usingForm ? customForm.fields : (cfg.customFields || []);
       fieldDefs.forEach(function (cf) {
         var el = f.querySelector('[name="cf_' + cf.key + '"]');
         if (!el || el.disabled) return; // a hidden (conditional) field never submits
         if (el.type === "checkbox") custom[cf.key] = el.checked;
-        else if (el.type === "file") { if (el.files && el.files[0]) custom[cf.key] = el.files[0].name; }
+        else if (el.type === "file") { if (el.files && el.files[0]) { custom[cf.key] = el.files[0].name; attached.push({ key: cf.key, file: el.files[0] }); } }
         else if (el.value) custom[cf.key] = el.value;
       });
       var payload = {
@@ -182,12 +189,26 @@
         }]
       };
       var msg = f.querySelector(".mannon-qw-msg");
+      // Files: checked here for a quick answer; the server checks them again.
+      for (var i = 0; i < attached.length; i++) {
+        var file = attached[i].file;
+        var ext = (file.name.split(".").pop() || "").toLowerCase();
+        if (FILE_EXTS.indexOf(ext) === -1) { msg.textContent = "“" + file.name + "” isn’t a file type we accept (" + FILE_HELP + ")."; return; }
+        if (file.size > FILE_MAX) { msg.textContent = "“" + file.name + "” is larger than 5 MB."; return; }
+      }
+      if (attached.length > FILE_COUNT) { msg.textContent = "You can attach up to " + FILE_COUNT + " files."; return; }
       msg.textContent = "Sending…";
-      fetch(appUrl + "/api/quote-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
+      var request;
+      if (attached.length) {
+        // Answers and files in one request (multipart); no preflight needed.
+        var data = new FormData();
+        data.append("payload", JSON.stringify(payload));
+        attached.forEach(function (a) { data.append("file:" + a.key, a.file, a.file.name); });
+        request = { method: "POST", body: data };
+      } else {
+        request = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) };
+      }
+      fetch(appUrl + "/api/quote-request", request)
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res && res.ok) {

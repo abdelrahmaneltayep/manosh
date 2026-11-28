@@ -50,6 +50,7 @@ export function privacySections(supportEmail: string): LegalSection[] {
       "• Companies and buyers, including a buyer's name and email, so they can sign in to the buyer portal.",
       "• Quotes, their line items, and the totals snapshot Shopify returned.",
       "• Quote requests submitted through the storefront \"Request a Quote\" form (name, email, and the items asked about), and wholesale applications, so you can reply to them.",
+      "• Files a buyer attaches to a quote request (for example a drawing or a purchase order; PDF, image, CSV, Excel or Word, up to 5 MB each). They are stored privately, only the store can download them through links that expire, and they are deleted with the buyer's other data on a redaction request.",
       "• When a buyer opens their quotes inside their Shopify customer account, Mannon identifies them only from Shopify's signed session token — nothing the browser sends is trusted.",
       "• An append-only activity log used for your dashboard and product analytics. These records contain only ids and numbers — never buyer names, emails, or other personal details.",
       "• The public demo on our website creates temporary sample buyers on our own demo store with non-deliverable addresses. They hold no personal data and are deleted automatically after seven days.",

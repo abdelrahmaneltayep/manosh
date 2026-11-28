@@ -13,6 +13,8 @@ import { validateQuoteRequest, type QuoteRequestInput, type CleanLine } from "..
 import { formBelongsToShop, QUOTE_CAPTURE_ENABLED } from "./quote-form.server";
 import { assertCanAddCompany, CompanyCapError } from "./plan-limits.server";
 import { alertMerchant } from "./merchant-alerts.server";
+import { attachRequestFilesToQuote, checkFiles, storeRequestFiles, type CheckedFile, type IncomingFile } from "./quote-files.server";
+import { normalizeFields } from "../lib/quote-form";
 
 /**
  * F17 — storefront "Request a Quote" widget service. Public submissions are
@@ -96,7 +98,13 @@ export type CreateResult =
 
 export async function createQuoteRequest(
   shopDomain: string,
-  input: QuoteRequestInput & { source?: "PDP" | "CART" | "WIDGET"; formId?: string | null; channel?: "WIDGET" | "CAPTURE" },
+  input: QuoteRequestInput & {
+    source?: "PDP" | "CART" | "WIDGET";
+    formId?: string | null;
+    channel?: "WIDGET" | "CAPTURE";
+    /** Files answering the form's "File upload" fields (Phase 4). */
+    files?: IncomingFile[];
+  },
   ctx: { rateKey: string; baseUrl: string; now?: number },
 ): Promise<CreateResult> {
   const shop = await shopFor(shopDomain);
@@ -133,6 +141,17 @@ export async function createQuoteRequest(
   const formId = input.formId && (await formBelongsToShop(shop.id, input.formId)) ? input.formId : null;
   const customFields = formId ? clean.value.customFields : features.customFields ? clean.value.customFields : null;
 
+  // Files: only for a merchant-built form's "File upload" fields, checked
+  // (count, size, type by content) before anything is saved.
+  let files: CheckedFile[] = [];
+  if (input.files?.length) {
+    const form = formId ? await prisma.quoteForm.findUnique({ where: { id: formId }, select: { fields: true } }) : null;
+    const fileKeys = new Set(normalizeFields(form?.fields ?? []).filter((f) => f.type === "file").map((f) => f.key));
+    const checked = checkFiles(input.files, fileKeys);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    files = checked.files;
+  }
+
   const request = await prisma.quoteRequest.create({
     data: {
       shopId: shop.id,
@@ -146,6 +165,10 @@ export async function createQuoteRequest(
       status: "NEW",
     },
   });
+
+  if (files.length) {
+    await storeRequestFiles({ shopId: shop.id, requestId: request.id, email: clean.value.email, files });
+  }
 
   // Best-effort: the QuoteRequest is already saved. Never let the append-only
   // event log (analytics) turn a captured lead into a 500 for the storefront.
@@ -353,6 +376,8 @@ export async function convertToQuote(shopDomain: string, id: string, opts: { onl
       notify: false,
     });
     if (!result.ok) return { ok: false, error: result.error };
+    // The buyer's files follow the request onto the quote.
+    await attachRequestFilesToQuote(request.id, result.quote.id);
     return { ok: true, quoteId: result.quote.id };
   } catch (error) {
     if (!(error instanceof RequestAlreadyHandledError)) throw error;

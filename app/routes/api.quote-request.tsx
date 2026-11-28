@@ -2,6 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { createQuoteRequest } from "../services/quote-widget.server";
 import { captureException } from "../lib/sentry.server";
+import type { IncomingFile } from "../services/quote-files.server";
+import { MAX_FILES_PER_REQUEST, MAX_UPLOAD_REQUEST_BYTES } from "../lib/quote-files";
 
 /**
  * F17 — public submission endpoint for the storefront "Request a Quote" widget.
@@ -19,9 +21,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed" }, { status: 405, headers: CORS });
 
+  // Two shapes: JSON (answers only), or multipart when the buyer attached files
+  // ("payload" = the same JSON, "file:<fieldKey>" = each file). Multipart form
+  // data is a simple cross-origin request, so no extra preflight is needed.
   let body: Record<string, unknown> = {};
+  const files: IncomingFile[] = [];
+  const isMultipart = (request.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data");
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    if (isMultipart) {
+      const length = Number(request.headers.get("content-length"));
+      if (!Number.isFinite(length) || length <= 0 || length > MAX_UPLOAD_REQUEST_BYTES) {
+        return json({ ok: false, error: `Files can be up to 5 MB each, ${MAX_FILES_PER_REQUEST} at most.` }, { status: 413, headers: CORS });
+      }
+      const form = await request.formData();
+      body = JSON.parse(String(form.get("payload") ?? "{}")) as Record<string, unknown>;
+      for (const [key, value] of form.entries()) {
+        if (!key.startsWith("file:") || typeof value === "string") continue;
+        files.push({ fieldKey: key.slice(5), name: value.name, size: value.size, bytes: new Uint8Array(await value.arrayBuffer()) });
+      }
+    } else {
+      body = (await request.json()) as Record<string, unknown>;
+    }
   } catch {
     return json({ ok: false, error: "Invalid request." }, { status: 400, headers: CORS });
   }
@@ -50,6 +70,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         source: (body.source as "PDP" | "CART" | "WIDGET") ?? "PDP",
         formId: typeof body.formId === "string" ? body.formId : null,
         channel: body.channel === "CAPTURE" ? "CAPTURE" : "WIDGET",
+        files,
       },
       { rateKey: `${shop}:${ip}`, baseUrl },
     );

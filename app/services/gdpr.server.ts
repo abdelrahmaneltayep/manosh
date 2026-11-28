@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { EXPORT_LINK_TTL_MS, signedFileUrl } from "./quote-files.server";
 import { sendEmail } from "./mailer.server";
 import { captureException } from "../lib/sentry.server";
 import { clearPlanOnUninstall } from "./billing.server";
@@ -35,7 +36,9 @@ export async function redactCustomer(
   const shop = await prisma.shop.findUnique({ where: { shopifyDomain: shopDomain }, select: { id: true } });
   if (!shop) return 0;
 
-  const [buyers, offers, requests, leads, applications, deliveries] = await prisma.$transaction([
+  const [files, buyers, offers, requests, leads, applications, deliveries] = await prisma.$transaction([
+    // Files the customer attached (also removed with their requests and quotes).
+    prisma.quoteFile.deleteMany({ where: { email, shopId: shop.id } }),
     // Buyer cascades to Quote/QuoteLine via onDelete: Cascade.
     prisma.buyer.deleteMany({ where: { email, company: { shopId: shop.id } } }),
     prisma.offer.deleteMany({ where: { buyerEmail: email, shopId: shop.id } }),
@@ -45,7 +48,7 @@ export async function redactCustomer(
     // The log of emails sent to this address.
     prisma.emailDelivery.deleteMany({ where: { to: email, shopId: shop.id } }),
   ]);
-  return buyers.count + offers.count + requests.count + leads.count + applications.count + deliveries.count;
+  return files.count + buyers.count + offers.count + requests.count + leads.count + applications.count + deliveries.count;
 }
 
 /**
@@ -57,21 +60,28 @@ export async function collectCustomerData(
   shopDomain: string,
   customer: { email?: string | null },
 ) {
-  const empty = { buyers: [], offers: [], quoteRequests: [], catalogLeads: [], wholesaleApplications: [], emailDeliveries: [] };
+  const empty = { buyers: [], offers: [], quoteRequests: [], catalogLeads: [], wholesaleApplications: [], emailDeliveries: [], files: [] };
   if (!customer.email) return empty;
   const shop = await prisma.shop.findUnique({ where: { shopifyDomain: shopDomain }, select: { id: true } });
   if (!shop) return empty;
   const email = { equals: customer.email, mode: "insensitive" as const };
 
-  const [buyers, offers, quoteRequests, catalogLeads, wholesaleApplications, emailDeliveries] = await Promise.all([
+  const [buyers, offers, quoteRequests, catalogLeads, wholesaleApplications, emailDeliveries, fileRows] = await Promise.all([
     prisma.buyer.findMany({ where: { email, company: { shopId: shop.id } }, include: { quotes: { include: { lines: true } } } }),
     prisma.offer.findMany({ where: { buyerEmail: email, shopId: shop.id } }),
     prisma.quoteRequest.findMany({ where: { email, shopId: shop.id } }),
     prisma.catalogLead.findMany({ where: { email, publicCatalog: { shopId: shop.id } } }),
     prisma.wholesaleApplication.findMany({ where: { contactEmail: email, shopId: shop.id } }),
     prisma.emailDelivery.findMany({ where: { to: email, shopId: shop.id } }),
+    // File details, not the bytes: each comes with a download link valid for a week.
+    prisma.quoteFile.findMany({
+      where: { email, shopId: shop.id },
+      select: { id: true, filename: true, contentType: true, size: true, fieldKey: true, requestId: true, quoteId: true, createdAt: true },
+    }),
   ]);
-  return { buyers, offers, quoteRequests, catalogLeads, wholesaleApplications, emailDeliveries };
+  const baseUrl = process.env.SHOPIFY_APP_URL ?? "";
+  const files = fileRows.map((f) => ({ ...f, downloadUrl: signedFileUrl(baseUrl, f.id, EXPORT_LINK_TTL_MS) }));
+  return { buyers, offers, quoteRequests, catalogLeads, wholesaleApplications, emailDeliveries, files };
 }
 
 /**
@@ -91,6 +101,7 @@ export async function deliverCustomerData(
     quoteRequests: data.quoteRequests.length,
     catalogLeads: data.catalogLeads.length,
     wholesaleApplications: data.wholesaleApplications.length,
+    files: data.files.length,
   };
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   // Audit log: shop + counts only — never the customer's email or any PII.

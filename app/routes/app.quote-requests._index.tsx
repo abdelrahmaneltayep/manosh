@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { filesForRequests } from "../services/quote-files.server";
 import { storefrontBlockLinks } from "../lib/theme-deep-links";
 import { StorefrontSetupCard } from "../components/StorefrontSetupCard";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -19,6 +20,7 @@ import {
   Divider,
   IndexTable,
   EmptyState,
+  Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -63,11 +65,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const [config, requests] = await Promise.all([getWidgetConfig(session.shop), listQuoteRequests(session.shop)]);
   const shopRow = await prisma.shop.findUnique({
     where: { shopifyDomain: session.shop },
-    select: { plan: true, legacyPlan: true, claudeTrialStartedAt: true, claudeEnabled: true },
+    select: { id: true, plan: true, legacyPlan: true, claudeTrialStartedAt: true, claudeEnabled: true },
   });
   const access = claudeAccess(shopRow ?? { plan: "FREE" }, new Date());
+  // Files buyers attached, with download links that expire in 15 minutes.
+  const files = shopRow
+    ? await filesForRequests(shopRow.id, requests.map((r) => r.id), process.env.SHOPIFY_APP_URL || new URL(request.url).origin)
+    : {};
   const themeLinks = storefrontBlockLinks(session.shop, process.env.SHOPIFY_API_KEY, ["quote_button", "add_to_quote", "cart_to_quote"]);
-  return { isGrowth: status.plan === GROWTH_PLAN, features: quoteWidgetFeatures(status.plan), config, requests, access, themeLinks };
+  return { isGrowth: status.plan === GROWTH_PLAN, features: quoteWidgetFeatures(status.plan), config, requests, access, themeLinks, files };
 };
 
 type ActionResult =
@@ -279,7 +285,14 @@ export default function QuoteRequests() {
                     {r.companyName && <><br /><Text as="span" tone="subdued" variant="bodySm">{r.companyName}</Text></>}
                   </IndexTable.Cell>
                   <IndexTable.Cell>{SOURCE_LABEL[r.source] ?? r.source}</IndexTable.Cell>
-                  <IndexTable.Cell>{String(r.itemCount)}{r.note ? " + note" : ""}</IndexTable.Cell>
+                  <IndexTable.Cell>
+                    {String(r.itemCount)}{r.note ? " + note" : ""}
+                    {(data.files[r.id] ?? []).map((f) => (
+                      <div key={f.id}>
+                        <PolarisLink url={f.url} target="_blank" accessibilityLabel={`Download ${f.filename}`}>{f.filename}</PolarisLink>
+                      </div>
+                    ))}
+                  </IndexTable.Cell>
                   <IndexTable.Cell><Badge tone={STATUS_TONE[r.status] ?? "attention"}>{STATUS_LABEL[r.status] ?? r.status}</Badge></IndexTable.Cell>
                   <IndexTable.Cell>
                     {r.status === "NEW" ? (
