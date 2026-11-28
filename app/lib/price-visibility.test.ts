@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ruleMatches,
+  orderRules,
   pickPriceRule,
   evaluateVisibility,
   priceRuleScopeAllowed,
@@ -96,5 +97,29 @@ describe("priceRuleScopeAllowed gate (2-tier)", () => {
     expect(priceRuleScopeAllowed("STARTER", "PRODUCT")).toBe(false);
     expect(priceRuleScopeAllowed("GROWTH", "COLLECTION")).toBe(true);
     expect(priceRuleScopeAllowed(null, "ALL")).toBe(false); // unpaid
+  });
+});
+
+describe("one order for the storefront and the admin list (Phase 4)", () => {
+  const r = (id: string, scope: PriceRuleLite["scope"], priority: number, scopeRef: string | null = null): PriceRuleLite => ({
+    id, scope, scopeRef, priority, hidePrice: true, hideAtc: false, ctaLabel: id, active: true,
+  });
+  const rules = [r("a", "ALL", 0), r("b", "LOGGED_OUT", 0), r("c", "PRODUCT", 0, "gid://shopify/Product/1"), r("d", "ALL", 5), r("e", "CUSTOMER_TAG", 0, "vip")];
+
+  it("lists rules by priority, then the more specific audience", () => {
+    expect(orderRules(rules).map((x) => x.id)).toEqual(["d", "c", "e", "b", "a"]);
+  });
+
+  it("the rule the storefront picks is always the first matching one in the list", () => {
+    const contexts = [
+      { loggedIn: false },
+      { loggedIn: true, customerTags: ["VIP"] },
+      { loggedIn: false, productId: "gid://shopify/Product/1" },
+      { loggedIn: true },
+    ];
+    for (const ctx of contexts) {
+      const firstInList = orderRules(rules).find((x) => ruleMatches(x, ctx));
+      expect(pickPriceRule(rules, ctx)?.id).toBe(firstInList?.id);
+    }
   });
 });

@@ -106,6 +106,12 @@ export function createMockShopify() {
       drafts.set(id, d);
       return { draftOrderCreate: { draftOrder: { id, subtotalPriceSet: d.subtotalPriceSet, totalTaxSet: d.totalTaxSet, totalPriceSet: d.totalPriceSet, totalDiscountsSet: d.totalDiscountsSet, totalShippingPriceSet: d.totalShippingPriceSet }, userErrors: [] } };
     },
+    MannonPriceRuleRefs: (v) => ({
+      nodes: (v.ids || []).map((id) => {
+        const product = MOCK_CATALOG.find((x) => x.productId === id);
+        return product ? { id, title: product.title } : null;
+      }),
+    }),
     MannonDraftOrderByTag: (v) => {
       const tag = /tag:'([^']+)'/.exec(v.query || "")?.[1];
       const d = [...drafts.values()].find((x) => (x.input?.tags || []).includes(tag));

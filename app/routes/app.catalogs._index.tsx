@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
@@ -16,6 +16,7 @@ import {
   Select,
   IndexTable,
   EmptyState,
+  Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -35,13 +36,6 @@ import { upgradeUrl } from "../lib/upgrade";
 const IS_TEST = process.env.NODE_ENV !== "production";
 const ENABLED = () => process.env.MANNON_FF_CUSTOM_CATALOGS === "true";
 const NAME_FIELD_ID = "catalog-name";
-
-/** Move focus to the create form's first field (EmptyState action). */
-function focusField(id: string) {
-  const el = document.getElementById(id);
-  el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  el?.focus();
-}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
@@ -96,6 +90,11 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<Response 
 export default function CatalogsIndex() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const [createOpen, setCreateOpen] = useState(false);
+  // Close the dialog once the new item is saved.
+  useEffect(() => {
+    if (actionData && "ok" in actionData && actionData.ok) setCreateOpen(false);
+  }, [actionData]);
   const nav = useNavigation();
   const busy = nav.state === "submitting";
 
@@ -106,7 +105,7 @@ export default function CatalogsIndex() {
   const firstRun = data.catalogs.every((c) => c.isDefault);
 
   return (
-    <Page>
+    <Page primaryAction={{ content: "Create catalog", onAction: () => setCreateOpen(true), disabled: atCap }}>
       <TitleBar title="Catalogs" />
       <SectionTabs active="catalogs" />
       <BlockStack gap="500">
@@ -126,7 +125,7 @@ export default function CatalogsIndex() {
           {data.catalogs.length === 0 ? (
             <EmptyState
               heading="No catalogs yet"
-              action={atCap ? { content: "See Growth", url: upgradeUrl("growth") } : { content: "Create catalog", onAction: () => focusField(NAME_FIELD_ID) }}
+              action={atCap ? { content: "See Growth", url: upgradeUrl("growth") } : { content: "Create catalog", onAction: () => setCreateOpen(true) }}
               image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Every buyer sees all of your products until you create a catalog and assign it.</p>
@@ -179,12 +178,12 @@ export default function CatalogsIndex() {
           )}
         </Card>
 
-        {/* 2. Create */}
-        <Card>
+        {/* 2. Create: in a dialog, so the page is the list (Phase 4) */}
+        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create a catalog">
+          <Modal.Section>
           <Form method="post">
             <input type="hidden" name="intent" value="create" />
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Create a catalog</Text>
               {atCap && !data.isGrowth && (
                 <Banner
                   tone="warning"
@@ -214,7 +213,8 @@ export default function CatalogsIndex() {
               </InlineStack>
             </BlockStack>
           </Form>
-        </Card>
+          </Modal.Section>
+        </Modal>
 
         {/* 3. Explanation, one click away (open on first run) */}
         <DisclosureCard

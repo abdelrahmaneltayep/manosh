@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import {
@@ -16,6 +16,7 @@ import {
   Select,
   IndexTable,
   EmptyState,
+  Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -52,13 +53,6 @@ const TARGET_FIELD: Record<string, { label: string; placeholder: string }> = {
   PRODUCT: { label: "Variant ID", placeholder: "gid://shopify/ProductVariant/123" },
   COLLECTION: { label: "Collection ID", placeholder: "gid://shopify/Collection/123" },
 };
-
-/** Move focus to the create form's first field (EmptyState action). */
-function focusField(id: string) {
-  const el = document.getElementById(id);
-  el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  el?.focus();
-}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
@@ -130,6 +124,11 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
 export default function OrderRules() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const [createOpen, setCreateOpen] = useState(false);
+  // Close the dialog once the new item is saved.
+  useEffect(() => {
+    if (actionData && "ok" in actionData && actionData.ok) setCreateOpen(false);
+  }, [actionData]);
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
 
@@ -164,7 +163,7 @@ export default function OrderRules() {
   };
 
   return (
-    <Page>
+    <Page primaryAction={{ content: "Add rule", onAction: () => setCreateOpen(true) }}>
       <TitleBar title="Order rules" />
       <SectionTabs active="order-rules" />
       <BlockStack gap="500">
@@ -184,7 +183,7 @@ export default function OrderRules() {
           {firstRun ? (
             <EmptyState
               heading="No order rules yet"
-              action={{ content: "Add a rule", onAction: () => focusField(SCOPE_FIELD_ID) }}
+              action={{ content: "Add a rule", onAction: () => setCreateOpen(true) }}
               image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Buyers can order any quantity at any value until you add a rule. Set a minimum quantity, a pack size, or an order-value minimum so invalid orders can’t slip through.</p>
@@ -224,12 +223,12 @@ export default function OrderRules() {
           )}
         </Card>
 
-        {/* 2. Create */}
-        <Card>
+        {/* 2. Create: in a dialog, so the page is the list (Phase 4) */}
+        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add an order rule">
+          <Modal.Section>
           <Form method="post">
             <input type="hidden" name="intent" value="create" />
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Add a rule</Text>
               <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">
                 <Select id={SCOPE_FIELD_ID} label="Applies to" name="scope" options={scopeOptions} value={scope} onChange={onScopeChange} />
                 {scope === "STORE" ? (
@@ -271,7 +270,8 @@ export default function OrderRules() {
               <InlineStack><Button variant="primary" submit loading={busy}>Add rule</Button></InlineStack>
             </BlockStack>
           </Form>
-        </Card>
+          </Modal.Section>
+        </Modal>
 
         {/* 3. Tools, one click away */}
         <DisclosureCard

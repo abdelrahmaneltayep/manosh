@@ -70,17 +70,25 @@ export function ruleMatches(rule: PriceRuleLite, ctx: StorefrontContext): boolea
   }
 }
 
+/**
+ * Which rule wins when several match: higher priority first, then the more
+ * specific audience (product, collection, customer tag, logged out, everyone),
+ * then the older id. One order for the storefront and the admin list. Pure.
+ */
+export function compareRules(a: PriceRuleLite, b: PriceRuleLite): number {
+  return b.priority - a.priority || SPECIFICITY[b.scope] - SPECIFICITY[a.scope] || a.id.localeCompare(b.id);
+}
+
+/** Rules in the order they win. Pure. */
+export function orderRules<T extends PriceRuleLite>(rules: T[]): T[] {
+  return [...rules].sort(compareRules);
+}
+
 /** The highest-priority matching rule (ties broken by specificity, then id). Pure. */
 export function pickPriceRule(rules: PriceRuleLite[], ctx: StorefrontContext): PriceRuleLite | null {
   const matched = rules.filter((r) => ruleMatches(r, ctx));
   if (matched.length === 0) return null;
-  matched.sort(
-    (a, b) =>
-      b.priority - a.priority ||
-      SPECIFICITY[b.scope] - SPECIFICITY[a.scope] ||
-      a.id.localeCompare(b.id),
-  );
-  return matched[0];
+  return orderRules(matched)[0];
 }
 
 /**

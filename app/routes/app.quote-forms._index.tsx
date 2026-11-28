@@ -1,9 +1,11 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
+import { QUOTE_FORM_TEMPLATES, templateById } from "../lib/quote-form-templates";
 import { redirect } from "@remix-run/node";
 import { useState } from "react";
 import { useActionData, useLoaderData, useNavigation, useSubmit, Link } from "@remix-run/react";
 import {
   Page, Card, BlockStack, Text, Badge, Banner, Button, Box, TextField, Select, IndexTable, EmptyState, Modal, FormLayout,
+  ChoiceList,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -42,10 +44,11 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
 
   // Create a new (empty) form, then jump into its builder.
   try {
+    const template = templateById(String(form.get("template") ?? ""));
     const res = await saveForm(session.shop, {
-      name: String(form.get("name") ?? "").trim() || "Quote form",
+      name: String(form.get("name") ?? "").trim() || template.formName,
       surface: (String(form.get("surface") ?? "PRODUCT") as "PRODUCT" | "COLLECTION" | "CART" | "PAGE"),
-      fields: [],
+      fields: template.fields,
     });
     if ("error" in res) return { ok: false, error: res.error };
     return redirect(`/app/quote-forms/${res.id}`);
@@ -62,6 +65,7 @@ export default function QuoteForms() {
   const busy = nav.state === "submitting";
   const [name, setName] = useState("");
   const [surface, setSurface] = useState("PRODUCT");
+  const [template, setTemplate] = useState<string>(QUOTE_FORM_TEMPLATES[0].id);
 
   // Below Growth a shop keeps a single form — "Create form" shows as disabled
   // and names the plan that unlocks it (BFS 4.3.7), instead of a dead end.
@@ -73,6 +77,7 @@ export default function QuoteForms() {
     fd.set("intent", "create");
     fd.set("name", name);
     fd.set("surface", surface);
+    fd.set("template", template);
     submit(fd, { method: "post" });
   };
 
@@ -96,13 +101,19 @@ export default function QuoteForms() {
       >
         <Modal.Section>
           <FormLayout>
-            <TextField label="Form name" value={name} onChange={setName} autoComplete="off" placeholder="Request a quote" />
+            <ChoiceList
+              title="Start from"
+              choices={QUOTE_FORM_TEMPLATES.map((t) => ({ label: t.name, value: t.id, helpText: t.description }))}
+              selected={[template]}
+              onChange={(v) => setTemplate(v[0] ?? QUOTE_FORM_TEMPLATES[0].id)}
+            />
+            <TextField label="Form name" value={name} onChange={setName} autoComplete="off" placeholder={templateById(template).formName} />
             <Select
               label="Where it shows"
               options={SURFACES.map((x) => ({ label: x.label, value: x.value }))}
               value={surface}
               onChange={setSurface}
-              helpText="You can add fields and change this in the next step."
+              helpText="You can change fields and where it shows in the next step."
             />
           </FormLayout>
         </Modal.Section>
