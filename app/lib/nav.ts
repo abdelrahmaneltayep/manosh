@@ -98,7 +98,6 @@ export const SECTION_GROUPS: Record<string, SectionTab[]> = {
   // Buyers — "onboard and look after B2B accounts" (applications → accounts → reps → credit).
   buyers: [
     { id: "buyers", label: "Buyers", url: "/app/buyers" },
-    { id: "wholesale", label: "Applications", url: "/app/wholesale", flag: "wholesale" },
     { id: "reps", label: "Reps", url: "/app/reps", flag: "reps" },
     { id: "credit", label: "Credit", url: "/app/credit", flag: "credit" },
   ],

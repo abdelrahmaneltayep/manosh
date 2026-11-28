@@ -187,7 +187,7 @@ export default function WholesaleFormEditor() {
 
   return (
     <Page
-      backAction={{ content: "Applications", url: "/app/wholesale" }}
+      backAction={{ content: "Applications and forms", url: "/app/wholesale" }}
       title={data.form.name}
       subtitle="Choose what buyers fill in when they apply for a wholesale account."
       titleMetadata={<Badge tone={data.form.published ? "success" : undefined}>{data.form.published ? "Published" : "Draft"}</Badge>}

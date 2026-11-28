@@ -58,7 +58,7 @@ export function attentionItems(c: AttentionCounts, f: AttentionFlags): Attention
       ? { id: "expiringSoon", count: c.expiringSoon, label: plural(c.expiringSoon, "quote expiring soon", "quotes expiring soon"), url: "/app/quotes?view=open", action: "View quotes" }
       : null,
     f.wholesale && c.applications > 0
-      ? { id: "applications", count: c.applications, label: plural(c.applications, "wholesale application to review", "wholesale applications to review"), url: "/app/wholesale", action: "Review applications" }
+      ? { id: "applications", count: c.applications, label: plural(c.applications, "wholesale application to review", "wholesale applications to review"), url: "/app/buyers?view=pending", action: "Review applications" }
       : null,
     f.catalogSharing && c.accessRequests > 0
       ? { id: "accessRequests", count: c.accessRequests, label: plural(c.accessRequests, "catalog access request", "catalog access requests"), url: "/app/catalog-sharing", action: "Review requests" }

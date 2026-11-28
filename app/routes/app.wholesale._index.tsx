@@ -19,7 +19,6 @@ import {
   EmptyState,
 } from "@shopify/polaris";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
-import { SectionTabs } from "../components/SectionTabs";
 import { ConfirmAction } from "../components/ConfirmAction";
 import { authenticate } from "../shopify.server";
 import { requireBilling } from "../services/billing.server";
@@ -327,9 +326,8 @@ export default function WholesaleQueue() {
           };
 
   return (
-    <Page>
-      <TitleBar title="Applications" />
-      <SectionTabs active="wholesale" />
+    <Page backAction={{ content: "Buyers", url: "/app/buyers?view=pending" }} title="Applications and forms">
+      <TitleBar title="Applications and forms" />
       <BlockStack gap="500">
         {error && <Banner tone="critical" title="Couldn’t complete that"><p>{error}</p></Banner>}
         {message && <Banner tone="success" title={message} />}

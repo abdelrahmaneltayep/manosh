@@ -87,7 +87,7 @@ describe("merged IA — visibleNavParents (22 pages → 7)", () => {
 
   it("puts every inbox in the Quotes group and applications under Buyers (JTBD IA)", () => {
     expect(SECTION_GROUPS.quotes.map((t) => t.id)).toEqual(["quotes", "requests", "offers", "followups"]);
-    expect(SECTION_GROUPS.buyers.map((t) => t.id)).toEqual(["buyers", "wholesale", "reps", "credit"]);
+    expect(SECTION_GROUPS.buyers.map((t) => t.id)).toEqual(["buyers", "reps", "credit"]);
     expect(SECTION_GROUPS.pricing.map((t) => t.id)).toEqual(["price-lists", "catalogs", "catalog-sharing", "price-rules", "order-rules"]);
   });
 
@@ -119,13 +119,13 @@ describe("firstEnabledTabUrl", () => {
 });
 
 describe("SECTION_GROUPS integrity (tab bar ↔ nav share one source)", () => {
-  it("all 22 old pages are represented across the 5 tabbed groups + 2 standalone", () => {
+  it("every page is represented across the 5 tabbed groups + 2 standalone", () => {
     const tabIds = Object.values(SECTION_GROUPS).flat().map((t) => t.id);
-    // 4 quotes + 2 forms + 5 pricing + 4 buyers + 7 settings (incl. the new
-    // Notifications page) = 22 tabs; Analytics + Pricing plans are the 2
-    // standalone parents (not tabs).
-    expect(tabIds.length).toBe(22);
-    expect(new Set(tabIds).size).toBe(22); // no dup ids
+    // 4 quotes + 2 forms + 5 pricing + 3 buyers + 7 settings = 21 tabs.
+    // Applications is now the Pending view of Buyers (Phase 4); Analytics +
+    // Pricing plans are the 2 standalone parents (not tabs).
+    expect(tabIds.length).toBe(21);
+    expect(new Set(tabIds).size).toBe(21); // no dup ids
   });
 
   it("GROUP_OF_TAB resolves every tab id back to its group", () => {

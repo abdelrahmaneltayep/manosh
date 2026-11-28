@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { useFetcher, useLoaderData } from "@remix-run/react";
+import { useActionData, useFetcher, useLoaderData, useSearchParams } from "@remix-run/react";
 import {
   Page,
   Card,
@@ -13,7 +13,8 @@ import {
   InlineStack,
   Select,
   EmptyState,
-  useIndexResourceState,
+  Tabs,
+  Box,
 } from "@shopify/polaris";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -26,14 +27,22 @@ import { issueMagicLink } from "../services/magic-link.server";
 import { claudeAccess, CLAUDE_UNAVAILABLE_COPY, CLAUDE_UPGRADE_COPY, CLAUDE_TRIAL_ENDED_COPY, type ClaudeAccess } from "../config/plans";
 import { requireClaudeAccess } from "../services/claude-access.server";
 import { draftBuyerSummary, draftReorderPrediction } from "../services/insights-ai.server";
+import { listBuyers } from "../services/buyers-list.server";
+import { decideApplication, listApplications } from "../services/wholesale.server";
+import { CompanyCapError } from "../services/plan-limits.server";
+import { navFlags } from "../lib/nav";
+import { formatDate, formatMoney } from "../lib/format";
+import { CopyPanel } from "../components/CopyPanel";
+import { ConfirmAction } from "../components/ConfirmAction";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const buyers = await prisma.buyer.findMany({
-    where: { company: { shop: { shopifyDomain: session.shop } } },
-    include: { company: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const flags = navFlags(process.env);
+  const [buyers, applications] = await Promise.all([
+    listBuyers(session.shop),
+    // Pending view: wholesale applications waiting for a decision (was the Applications tab).
+    flags.wholesale ? listApplications(session.shop) : Promise.resolve([]),
+  ]);
   const companies = await prisma.company.findMany({
     where: { shop: { shopifyDomain: session.shop } },
     select: { id: true, name: true },
@@ -47,12 +56,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     access,
     companies,
-    buyers: buyers.map((b) => ({
-      id: b.id,
-      email: b.email,
-      name: b.name,
-      company: b.company.name,
-    })),
+    buyers,
+    pendingOn: flags.wholesale,
+    pending: applications
+      .filter((a) => a.status === "PENDING" || a.status === "MORE_INFO")
+      .map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
   };
 };
 
@@ -80,6 +88,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return { kind: "reorder" as const, likelihood: r.likelihood, message: r.message };
     } catch {
       return { kind: "ai" as const, error: CLAUDE_UNAVAILABLE_COPY };
+    }
+  }
+
+  // Pending view: approve or decline an application inline.
+  if (intent === "decide") {
+    if (!navFlags(process.env).wholesale) return { kind: "decide" as const, ok: false, error: "Wholesale applications aren’t on for this store." };
+    const id = String(form.get("applicationId") ?? "");
+    const decision = form.get("decision") === "APPROVED" ? "APPROVED" : "REJECTED";
+    const baseUrl = process.env.SHOPIFY_APP_URL || new URL(request.url).origin;
+    try {
+      const sent = await decideApplication(session.shop, id, decision, session.shop, baseUrl);
+      const verb = decision === "APPROVED" ? "approved" : "declined";
+      return sent.sent
+        ? { kind: "decide" as const, ok: true, message: `Application ${verb}. We emailed ${sent.to}.` }
+        : { kind: "decide" as const, ok: true, message: `Application ${verb}. No email was sent: copy the message below and send it.`, copy: { to: sent.to, text: sent.body } };
+    } catch (error) {
+      if (error instanceof CompanyCapError) return { kind: "decide" as const, ok: false, error: error.message };
+      throw error;
     }
   }
 
@@ -183,126 +209,193 @@ function RelationshipInsights({
 }
 
 export default function BuyersPage() {
-  const { buyers, companies, access } = useLoaderData<typeof loader>();
+  const { buyers, companies, access, pending, pendingOn } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
-  const shopify = useAppBridge();
-  const [copied, setCopied] = useState(false);
+  const decide = useFetcher<typeof action>();
+  const [params, setParams] = useSearchParams();
+  const view = pendingOn && params.get("view") === "pending" ? "pending" : "all";
 
-  const generatedUrl = fetcher.data && "url" in fetcher.data ? fetcher.data.url : null;
-  const error = fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
+  const data = fetcher.data as { url?: string; email?: string; expiresAt?: string; error?: string } | undefined;
+  const link = data?.url ? { url: data.url, email: data.email ?? "", expiresAt: data.expiresAt ?? "" } : null;
+  const error = data?.error ?? null;
+  // Approve posts through a fetcher; Decline through its confirm dialog (the page action).
+  const actionData = useActionData<typeof action>();
+  const decided = (decide.data ?? (actionData && "kind" in actionData && actionData.kind === "decide" ? actionData : undefined)) as
+    | { ok?: boolean; message?: string; error?: string; copy?: { to: string; text: string } }
+    | undefined;
 
-  useEffect(() => {
-    if (generatedUrl) {
-      setCopied(false);
-      shopify.toast.show("Magic link generated");
-    }
-  }, [generatedUrl, shopify]);
-
-  const resourceName = { singular: "buyer", plural: "buyers" };
-  const { selectedResources, allResourcesSelected, handleSelectionChange } =
-    useIndexResourceState(buyers);
+  const tabs = [
+    { id: "all", content: "All buyers", accessibilityLabel: `All buyers, ${buyers.length}`, panelID: "buyers-panel" },
+    ...(pendingOn
+      ? [{ id: "pending", content: "Pending", badge: String(pending.length), accessibilityLabel: `Pending applications, ${pending.length}`, panelID: "buyers-panel" }]
+      : []),
+  ];
 
   const rows = buyers.map((buyer, index) => (
-    <IndexTable.Row
-      id={buyer.id}
-      key={buyer.id}
-      position={index}
-      selected={selectedResources.includes(buyer.id)}
-    >
+    <IndexTable.Row id={buyer.id} key={buyer.id} position={index}>
       <IndexTable.Cell>
-        <Text as="span" fontWeight="semibold">
-          {buyer.name ?? "—"}
+        <BlockStack gap="050">
+          <Text as="span" fontWeight="semibold">
+            {buyer.name ?? buyer.email}
+          </Text>
+          {buyer.name && (
+            <Text as="span" tone="subdued" variant="bodySm">
+              {buyer.email}
+            </Text>
+          )}
+        </BlockStack>
+      </IndexTable.Cell>
+      <IndexTable.Cell>{buyer.company}</IndexTable.Cell>
+      <IndexTable.Cell>
+        <Text as="span" alignment="end" numeric>
+          {buyer.quotes}
         </Text>
       </IndexTable.Cell>
-      <IndexTable.Cell>{buyer.email}</IndexTable.Cell>
-      <IndexTable.Cell>{buyer.company}</IndexTable.Cell>
+      <IndexTable.Cell>{buyer.lastQuoteAt ? formatDate(buyer.lastQuoteAt) : "—"}</IndexTable.Cell>
+      <IndexTable.Cell>
+        <Text as="span" alignment="end" numeric>
+          {buyer.totalQuoted.length ? buyer.totalQuoted.map((t) => formatMoney(t.amount, t.currencyCode)).join(" + ") : "—"}
+        </Text>
+      </IndexTable.Cell>
       <IndexTable.Cell>
         <fetcher.Form method="post">
           <input type="hidden" name="buyerId" value={buyer.id} />
           <Button
             submit
-            loading={
-              fetcher.state !== "idle" &&
-              fetcher.formData?.get("buyerId") === buyer.id
-            }
+            size="slim"
+            accessibilityLabel={`Copy a sign-in link for ${buyer.email}`}
+            loading={fetcher.state !== "idle" && fetcher.formData?.get("buyerId") === buyer.id}
           >
-            Generate link
+            Copy sign-in link
           </Button>
         </fetcher.Form>
       </IndexTable.Cell>
     </IndexTable.Row>
   ));
 
+  const pendingRows = pending.map((a, index) => (
+    <IndexTable.Row id={a.id} key={a.id} position={index}>
+      <IndexTable.Cell>
+        <Text as="span" fontWeight="semibold">
+          {a.companyName}
+        </Text>
+      </IndexTable.Cell>
+      <IndexTable.Cell>{a.contactEmail}</IndexTable.Cell>
+      <IndexTable.Cell>{formatDate(a.createdAt)}</IndexTable.Cell>
+      <IndexTable.Cell>
+        <Badge tone="attention">{a.status === "MORE_INFO" ? "Waiting for more info" : "Pending"}</Badge>
+      </IndexTable.Cell>
+      <IndexTable.Cell>
+        <InlineStack gap="150" wrap={false}>
+          <Button
+            size="slim"
+            variant="primary"
+            accessibilityLabel={`Approve ${a.companyName}`}
+            loading={decide.state !== "idle" && decide.formData?.get("applicationId") === a.id && decide.formData?.get("decision") === "APPROVED"}
+            onClick={() => decide.submit({ intent: "decide", applicationId: a.id, decision: "APPROVED" }, { method: "post" })}
+          >
+            Approve
+          </Button>
+          <ConfirmAction
+            label="Decline"
+            size="slim"
+            variant="tertiary"
+            title={`Decline ${a.companyName}?`}
+            message={`${a.contactEmail} is told the application wasn’t approved. This can’t be undone.`}
+            confirmLabel="Decline application"
+            fields={{ intent: "decide", applicationId: a.id, decision: "REJECTED" }}
+          />
+        </InlineStack>
+      </IndexTable.Cell>
+    </IndexTable.Row>
+  ));
+
   return (
-    <Page>
+    <Page secondaryActions={pendingOn ? [{ content: "Application forms", url: "/app/wholesale" }] : undefined}>
       <TitleBar title="Buyers" />
       <SectionTabs active="buyers" />
       <BlockStack gap="400">
         {error && (
-          <Banner tone="critical" title="Couldn’t generate a link">
+          <Banner tone="critical" title="Couldn’t make a sign-in link">
             <p>{error}</p>
           </Banner>
         )}
-        {generatedUrl && (
-          <Banner
-            tone="success"
-            title="Magic link ready to send"
-            onDismiss={() => fetcher.load("/app/buyers")}
-          >
-            <BlockStack gap="200">
-              <Text as="p" variant="bodyMd">
-                Copy this link and email it to the buyer. It expires
-                automatically and can be used once.
-              </Text>
-              <Text as="p" variant="bodyMd" breakWord>
-                <code>{generatedUrl}</code>
-              </Text>
-              <div>
-                <Button
-                  onClick={async () => {
-                    await navigator.clipboard?.writeText(generatedUrl);
-                    setCopied(true);
-                  }}
-                >
-                  {copied ? "Copied" : "Copy link"}
-                </Button>
-              </div>
-            </BlockStack>
+        {link && (
+          <CopyPanel
+            title="Sign-in link ready"
+            description={`Send this to ${link.email}. It signs them in to their portal once and expires ${formatDate(link.expiresAt)}.`}
+            text={link.url}
+            toast="Sign-in link copied"
+            copyLabel="Copy link"
+          />
+        )}
+        {decided?.error && (
+          <Banner tone="critical" title="Couldn’t decide this application">
+            <p>{decided.error}</p>
           </Banner>
+        )}
+        {decided?.ok && decided.message && <Banner tone="success" title={decided.message} />}
+        {decided?.copy && (
+          <CopyPanel title={`Message for ${decided.copy.to}`} description="Copy it and send it from your email." text={decided.copy.text} toast="Message copied" copyLabel="Copy message" />
         )}
 
         <Card padding="0">
-          {buyers.length === 0 ? (
-            <EmptyState
-              heading="No buyers yet"
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
-            >
-              <p>
-                Buyers appear here once they belong to a B2B company on your
-                store. Then you can send each one a secure sign-in link.
-              </p>
-            </EmptyState>
-          ) : (
-            <IndexTable
-              resourceName={resourceName}
-              itemCount={buyers.length}
-              selectedItemsCount={
-                allResourcesSelected ? "All" : selectedResources.length
-              }
-              onSelectionChange={handleSelectionChange}
-              selectable={false}
-              headings={[
-                { title: "Name" },
-                { title: "Email" },
-                { title: "Company" },
-                { title: "Magic link" },
-              ]}
-            >
-              {rows}
-            </IndexTable>
+          {tabs.length > 1 && (
+            <Tabs
+              tabs={tabs}
+              selected={view === "pending" ? 1 : 0}
+              onSelect={(i) => setParams(i === 1 ? { view: "pending" } : {}, { replace: true })}
+            />
           )}
+          <div id="buyers-panel" role="tabpanel" aria-label={view === "pending" ? "Pending applications" : "All buyers"}>
+            {view === "pending" ? (
+              pending.length === 0 ? (
+                <Box padding="600">
+                  <BlockStack gap="200" inlineAlign="center">
+                    <Text as="p" fontWeight="semibold">No applications waiting</Text>
+                    <Text as="p" tone="subdued">New wholesale applications show up here for you to approve or decline.</Text>
+                    <Button url="/app/wholesale">Application forms</Button>
+                  </BlockStack>
+                </Box>
+              ) : (
+                <IndexTable
+                  resourceName={{ singular: "application", plural: "applications" }}
+                  itemCount={pending.length}
+                  selectable={false}
+                  headings={[{ title: "Company" }, { title: "Email" }, { title: "Received" }, { title: "Status" }, { title: "Actions" }]}
+                >
+                  {pendingRows}
+                </IndexTable>
+              )
+            ) : buyers.length === 0 ? (
+              <EmptyState heading="No buyers yet" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
+                <p>Buyers appear here once they belong to a B2B company on your store. Then you can send each one a secure sign-in link.</p>
+              </EmptyState>
+            ) : (
+              <IndexTable
+                resourceName={{ singular: "buyer", plural: "buyers" }}
+                itemCount={buyers.length}
+                selectable={false}
+                headings={[
+                  { title: "Buyer" },
+                  { title: "Company" },
+                  { title: "Quotes", alignment: "end" },
+                  { title: "Last quote" },
+                  { title: "Total quoted", alignment: "end" },
+                  { title: "Sign-in" },
+                ]}
+              >
+                {rows}
+              </IndexTable>
+            )}
+          </div>
         </Card>
-        <RelationshipInsights companies={companies} access={access} />
+        {view === "all" && buyers.length > 0 && (
+          <Text as="p" tone="subdued" variant="bodySm">
+            Total quoted adds up the totals Shopify calculated for each quote. Quotes Shopify hasn’t priced yet aren’t included.
+          </Text>
+        )}
+        {view === "all" && <RelationshipInsights companies={companies} access={access} />}
       </BlockStack>
     </Page>
   );
