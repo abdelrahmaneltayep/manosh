@@ -38,7 +38,7 @@ export function verifyUnsubscribeToken(quoteId: string, token: string): boolean 
 
 // --- policy ------------------------------------------------------------------
 
-export async function getPolicy(shopDomain: string): Promise<FollowupPolicy & { planMax: number }> {
+export async function getPolicy(shopDomain: string): Promise<FollowupPolicy & { planMax: number; draftReminders: boolean; draftReminderHours: number }> {
   const shop = await prisma.shop.findUnique({
     where: { shopifyDomain: shopDomain },
     select: { id: true, plan: true, followupPolicy: true },
@@ -51,13 +51,24 @@ export async function getPolicy(shopDomain: string): Promise<FollowupPolicy & { 
     cadenceDays: p?.cadenceDays ?? DEFAULT_POLICY.cadenceDays,
     maxNudges: p?.maxNudges ?? DEFAULT_POLICY.maxNudges,
     expiryWarningDays: p?.expiryWarningDays ?? 1,
+    draftReminders: p?.draftReminders ?? true,
+    draftReminderHours: p?.draftReminderHours ?? 24,
     planMax,
   };
 }
 
 export async function upsertPolicy(
   shopDomain: string,
-  input: { enabled: boolean; expiryDays: number; cadenceDays: number[]; maxNudges: number; expiryWarningDays?: number },
+  input: {
+    enabled: boolean;
+    expiryDays: number;
+    cadenceDays: number[];
+    maxNudges: number;
+    expiryWarningDays?: number;
+    /** Phase 4: remind buyers about unsent portal quotes, after this many hours. */
+    draftReminders?: boolean;
+    draftReminderHours?: number;
+  },
 ): Promise<void> {
   const shop = await prisma.shop.findUnique({ where: { shopifyDomain: shopDomain }, select: { id: true } });
   if (!shop) return;

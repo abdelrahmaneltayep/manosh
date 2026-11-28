@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import prisma from "../db.server";
 import { reconcileScheduleForShop, dispatchForShop } from "../services/followups.server";
+import { remindAbandonedDrafts } from "../services/quote-drafts.server";
 
 /**
  * F8 — follow-up scheduler entrypoint. Hit daily (ideally a few times a day so
@@ -26,11 +27,13 @@ async function run(request: Request): Promise<Response> {
   const baseUrl = process.env.SHOPIFY_APP_URL || new URL(request.url).origin;
   const shops = await prisma.shop.findMany({ select: { shopifyDomain: true } });
 
-  const results: Array<{ shop: string; sent: number; expired: number }> = [];
+  const results: Array<{ shop: string; sent: number; expired: number; draftReminders: number }> = [];
   for (const shop of shops) {
     await reconcileScheduleForShop(shop.shopifyDomain);
     const r = await dispatchForShop(shop.shopifyDomain, baseUrl, now);
-    results.push({ shop: shop.shopifyDomain, sent: r.sent, expired: r.expired });
+    // Phase 4: unsent portal quotes, reminded in the same hourly run.
+    const draftReminders = await remindAbandonedDrafts(shop.shopifyDomain, baseUrl, now);
+    results.push({ shop: shop.shopifyDomain, sent: r.sent, expired: r.expired, draftReminders });
   }
 
   return json({ ok: true, ranAt: now.toISOString(), results });

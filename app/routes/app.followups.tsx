@@ -123,12 +123,15 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
     const maxNudges = Math.max(0, Math.min(10, Number(form.get("maxNudges")) || 3));
     const warnRaw = Number(form.get("expiryWarningDays"));
     const expiryWarningDays = Number.isFinite(warnRaw) ? Math.max(0, Math.min(30, Math.round(warnRaw))) : 1;
+    const hoursRaw = Number(form.get("draftReminderHours"));
     await upsertPolicy(session.shop, {
       enabled: form.get("enabled") === "on",
       expiryDays,
       cadenceDays: cadence.length ? cadence : [3, 7, 12],
       maxNudges,
       expiryWarningDays,
+      draftReminders: form.get("draftReminders") === "on",
+      draftReminderHours: Number.isFinite(hoursRaw) && hoursRaw >= 1 ? Math.min(336, Math.round(hoursRaw)) : 24,
     });
     // Move pending expiry reminders on open quotes to the new timing.
     await rescheduleExpiryWarnings(session.shop);
@@ -150,6 +153,8 @@ export default function Followups() {
   const [cadence, setCadence] = useState(data.policy.cadenceDays.join(", "));
   const [maxNudges, setMaxNudges] = useState(String(data.policy.maxNudges));
   const [warnDays, setWarnDays] = useState(String(data.policy.expiryWarningDays ?? 1));
+  const [draftReminders, setDraftReminders] = useState(data.policy.draftReminders);
+  const [draftHours, setDraftHours] = useState(String(data.policy.draftReminderHours));
   const [tz, setTz] = useState(data.timezone);
 
   const err = actionData && !actionData.ok ? actionData.error : null;
@@ -243,6 +248,18 @@ export default function Followups() {
                   helpText="One reminder this many days before a quote expires. 0 turns it off."
                 />
               </InlineGrid>
+              <BlockStack gap="200">
+                <Checkbox
+                  label="Remind buyers who started a quote and didn’t send it"
+                  checked={draftReminders}
+                  onChange={setDraftReminders}
+                  helpText={`One reminder per unsent quote${data.isGrowth ? " (two on your plan)" : ""}, with a link back to their saved items. Not sent while your plan’s quote limit is reached.`}
+                />
+                <input type="hidden" name="draftReminders" value={draftReminders ? "on" : "off"} />
+                <Box maxWidth="16rem">
+                  <TextField label="Remind after (hours)" type="number" name="draftReminderHours" value={draftHours} onChange={setDraftHours} min={1} max={336} autoComplete="off" disabled={!draftReminders} />
+                </Box>
+              </BlockStack>
               <TextField label="Store time zone" name="timezone" value={tz} onChange={setTz} autoComplete="off" placeholder="e.g. Asia/Riyadh" helpText={emailDelivery
                   ? "Reminders only go out during business hours (Mon–Fri, 9–18) in this time zone. Use a name like Asia/Riyadh or America/New_York."
                   : "Used to work out business hours (Mon–Fri, 9–18). Use a name like Asia/Riyadh or America/New_York."} />

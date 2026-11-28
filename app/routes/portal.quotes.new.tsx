@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { cleanDraftLines, clearDraft, loadDraft, saveDraft } from "../services/quote-drafts.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { Form, useFetcher, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import prisma from "../db.server";
 import { requireBuyerId } from "../services/buyer-session.server";
 import { type CatalogItem } from "../services/catalog.server";
@@ -62,12 +63,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     };
   });
 
-  return { items, catalogError, company: buyer.company.name };
+  // A quote the buyer started earlier and didn't send: pick up where they left off.
+  const draft = await loadDraft(buyer.id);
+  return { items, catalogError, company: buyer.company.name, draft };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const buyer = await loadBuyer(request);
   const form = await request.formData();
+
+  // Saved as the buyer types, so an unsent quote can be finished later (and
+  // the store can remind them once). Only quantities are kept.
+  if (form.get("intent") === "save-draft") {
+    let raw: unknown = [];
+    try {
+      raw = JSON.parse(String(form.get("lines") ?? "[]"));
+    } catch {
+      raw = [];
+    }
+    await saveDraft({ id: buyer.id, shopId: buyer.company.shopId }, cleanDraftLines(raw));
+    return { saved: true as const };
+  }
+
   const selections = parseQuoteSelections(form);
 
   let catalog: CatalogItem[];
@@ -83,18 +100,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     catalog,
   );
   if (!result.ok) return { error: result.error };
+  await clearDraft(buyer.id);
   return redirect(`/portal/quotes/${result.quote.id}`);
 };
 
 export default function NewQuote() {
-  const { items, catalogError, company } = useLoaderData<typeof loader>();
+  const { items, catalogError, company, draft } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
 
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const setQty = (variantId: string, value: string) =>
+  const [quantities, setQuantities] = useState<Record<string, string>>(() =>
+    Object.fromEntries(draft.map((l) => [l.variantId, String(l.quantity)])),
+  );
+  const [touched, setTouched] = useState(false);
+  const setQty = (variantId: string, value: string) => {
+    setTouched(true);
     setQuantities((prev) => ({ ...prev, [variantId]: value }));
+  };
+  // Save the draft a moment after the buyer stops typing.
+  const draftSaver = useFetcher();
+  useEffect(() => {
+    if (!touched) return;
+    const t = setTimeout(() => {
+      const lines = Object.entries(quantities)
+        .map(([variantId, q]) => ({ variantId, quantity: Number(q) }))
+        .filter((l) => Number.isInteger(l.quantity) && l.quantity > 0);
+      draftSaver.submit({ intent: "save-draft", lines: JSON.stringify(lines) }, { method: "post" });
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quantities, touched]);
+  const resumed = draft.length > 0 && !touched;
 
   if (catalogError) {
     return (
@@ -126,7 +163,12 @@ export default function NewQuote() {
         Enter the quantities you’d like. Your supplier will review and send back
         pricing.
       </p>
-      {actionData?.error && (
+      {resumed && (
+        <p className="muted" role="status">
+          We saved the quantities from your last visit. Send the request when you’re ready.
+        </p>
+      )}
+      {actionData && "error" in actionData && actionData.error && (
         <p className="error" role="alert">
           {actionData.error}
         </p>

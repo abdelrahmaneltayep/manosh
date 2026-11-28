@@ -67,7 +67,7 @@ export async function collectCustomerData(
   const email = { equals: customer.email, mode: "insensitive" as const };
 
   const [buyers, offers, quoteRequests, catalogLeads, wholesaleApplications, emailDeliveries, fileRows] = await Promise.all([
-    prisma.buyer.findMany({ where: { email, company: { shopId: shop.id } }, include: { quotes: { include: { lines: true } } } }),
+    prisma.buyer.findMany({ where: { email, company: { shopId: shop.id } }, include: { quotes: { include: { lines: true } }, quoteDraft: true } }),
     prisma.offer.findMany({ where: { buyerEmail: email, shopId: shop.id } }),
     prisma.quoteRequest.findMany({ where: { email, shopId: shop.id } }),
     prisma.catalogLead.findMany({ where: { email, publicCatalog: { shopId: shop.id } } }),

@@ -213,6 +213,11 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
     body:
       "Hi {{buyerName}},\n\n{{shopName}} has priced your quote. Open it to see the prices and Shopify's totals, then accept it or ask for a change. This secure link signs you in, no password needed:\n\n{{quoteUrl}}\n\nThe quote is valid until {{expiresAt}}.\n\nThank you,\n{{shopName}}",
   },
+  quote_draft_reminder: {
+    subject: "Your quote request to {{shopName}} isn’t sent yet",
+    body:
+      "Hi {{buyerName}},\n\nYou started a quote request with {{shopName}} ({{itemCount}} items) but haven’t sent it. Your items are saved. This secure link signs you in so you can finish it, no password needed:\n\n{{resumeUrl}}\n\nThank you,\n{{shopName}}",
+  },
   quote_ordered: {
     subject: "Your order with {{shopName}} is placed",
     body:

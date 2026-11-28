@@ -91,6 +91,7 @@ model Shop {
   currencyRates         CurrencyRate[]
   quoteRequests         QuoteRequest[]
   quoteFiles            QuoteFile[]
+  quoteDrafts           QuoteDraft[]
   quoteForms            QuoteForm[]
   priceVisibilityRules  PriceVisibilityRule[]
   publicCatalogs        PublicCatalog[]
@@ -711,6 +712,8 @@ model FollowupPolicy {
   cadenceDays Int[] // days after submit to nudge, e.g. [3, 7, 12]
   maxNudges   Int      @default(3)
   expiryWarningDays Int @default(1) // days before expiry the "about to expire" email goes out; 0 = off
+  draftReminders    Boolean @default(true) // Phase 4: remind a buyer who started a quote in the portal and didn't send it
+  draftReminderHours Int    @default(24) // how long the draft sits untouched before the reminder
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -1052,6 +1055,7 @@ model Buyer {
   magicTokenHash           String? // hash only, never raw
   magicTokenExpiresAt      DateTime?
   quotes                   Quote[]
+  quoteDraft               QuoteDraft?
   requestedApprovals       OrderApproval[] @relation("ApprovalRequester")
   decidedApprovals         OrderApproval[] @relation("ApprovalApprover")
   catalogAssignments       CatalogAssignment[]
@@ -1657,4 +1661,23 @@ model QuoteFile {
   @@index([shopId, email])
   @@index([requestId])
   @@index([quoteId])
+}
+
+/// Phase 4: a quote a signed-in buyer started in the portal and hasn't sent
+/// yet (one per buyer). Saved as they work; deleted when they send it. Lets
+/// Mannon remind them once (twice on plans with multi-step follow-ups).
+model QuoteDraft {
+  id             String    @id @default(cuid())
+  shopId         String
+  shop           Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  buyerId        String    @unique
+  buyer          Buyer     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  /// [{ variantId, quantity }] as the buyer typed them.
+  lines          Json
+  remindersSent  Int       @default(0)
+  lastRemindedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([shopId, updatedAt])
 }
