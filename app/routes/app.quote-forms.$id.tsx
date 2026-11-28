@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
 import {
@@ -154,6 +155,19 @@ export default function QuoteFormBuilder() {
   const setLocaleSuccess = (loc: string, value: string) =>
     setTranslations({ ...translations, [loc]: { ...(translations[loc] ?? {}), successValue: value || undefined } });
 
+  // Unsaved changes: Shopify's save bar appears (Save / Discard).
+  const initial = JSON.stringify([form.name, form.surface, form.active, form.fields, form.successMode, form.successValue ?? "", form.translations ?? {}]);
+  const dirty = JSON.stringify([name, surface, active, fields, successMode, successValue, translations]) !== initial;
+  const discard = () => {
+    setName(form.name);
+    setSurface(form.surface);
+    setActive(form.active);
+    setFields(form.fields);
+    setSuccessMode(form.successMode);
+    setSuccessValue(form.successValue ?? "");
+    setTranslations(form.translations ?? {});
+  };
+
   return (
     <Page
       backAction={{ content: "Quote forms", url: "/app/quote-forms" }}
@@ -166,6 +180,13 @@ export default function QuoteFormBuilder() {
       }}
     >
       <TitleBar title={name || form.name} />
+      <ContextualSaveBar
+        id="quote-form-builder-save-bar"
+        dirty={dirty}
+        saving={busy}
+        onSave={() => (document.getElementById("quote-form-builder") as HTMLFormElement | null)?.requestSubmit()}
+        onDiscard={discard}
+      />
       <Form method="post" id="quote-form-builder">
         <input type="hidden" name="fields" value={JSON.stringify(fields)} />
         <input type="hidden" name="active" value={active ? "on" : "off"} />

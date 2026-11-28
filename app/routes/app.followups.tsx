@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
 import {
@@ -17,7 +18,6 @@ import {
   Divider,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
-import { SectionTabs } from "../components/SectionTabs";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { requireBilling } from "../services/billing.server";
@@ -156,6 +156,21 @@ export default function Followups() {
   const [draftReminders, setDraftReminders] = useState(data.policy.draftReminders);
   const [draftHours, setDraftHours] = useState(String(data.policy.draftReminderHours));
   const [tz, setTz] = useState(data.timezone);
+  // Unsaved changes: Shopify's save bar appears (Save / Discard).
+  const p0 = data.policy;
+  const dirty =
+    JSON.stringify([enabled, expiryDays, cadence, maxNudges, warnDays, draftReminders, draftHours, tz]) !==
+    JSON.stringify([p0.enabled, String(p0.expiryDays), p0.cadenceDays.join(", "), String(p0.maxNudges), String(p0.expiryWarningDays ?? 1), p0.draftReminders, String(p0.draftReminderHours), data.timezone]);
+  const discard = () => {
+    setEnabled(p0.enabled);
+    setExpiryDays(String(p0.expiryDays));
+    setCadence(p0.cadenceDays.join(", "));
+    setMaxNudges(String(p0.maxNudges));
+    setWarnDays(String(p0.expiryWarningDays ?? 1));
+    setDraftReminders(p0.draftReminders);
+    setDraftHours(String(p0.draftReminderHours));
+    setTz(data.timezone);
+  };
 
   const err = actionData && !actionData.ok ? actionData.error : null;
   const msg = actionData && actionData.ok ? actionData.message : null;
@@ -164,9 +179,15 @@ export default function Followups() {
   const copy = emailCopy(emailDelivery);
 
   return (
-    <Page>
-      <TitleBar title="Follow-ups" />
-      <SectionTabs active="followups" />
+    <Page title="Follow-up settings" backAction={{ content: "Waiting on buyer", url: "/app/quotes?view=waiting" }}>
+      <TitleBar title="Follow-up settings" />
+      <ContextualSaveBar
+        id="followup-policy-save-bar"
+        dirty={dirty}
+        saving={busy}
+        onSave={() => (document.getElementById("followup-policy") as HTMLFormElement | null)?.requestSubmit()}
+        onDiscard={discard}
+      />
       <BlockStack gap="500">
         {err && <Banner tone="critical" title="Something went wrong"><p>{err}</p></Banner>}
         {msg && <Banner tone="success" title={msg} />}
@@ -222,7 +243,7 @@ export default function Followups() {
           showLabel="Edit"
           hideLabel="Close"
         >
-          <Form method="post">
+          <Form method="post" id="followup-policy">
             <input type="hidden" name="intent" value="save-policy" />
             <BlockStack gap="300">
               <Checkbox
