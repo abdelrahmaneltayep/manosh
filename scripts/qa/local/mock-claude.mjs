@@ -50,6 +50,17 @@ function answer(tool, body) {
     const price = Math.max(Math.round(list * 0.95 * 100) / 100, floor);
     return { suggested_unit_price: price, rationale: "Local mock: 5% under list for the volume, above the floor.", draft_message: "Thanks for the order. We can do this price for the quantity you asked for." };
   }
+  if (tool.name === "propose_setup_change") {
+    const req = (user.match(/Merchant's request: (.*)/) || [])[1] || "";
+    const days = req.match(/(\d+)\s*days?/i);
+    if (/whatsapp|crm/i.test(req)) return { action: "unsupported", summary: "Mannon can’t connect to WhatsApp. (Local mock, not Claude.)" };
+    if (days) return { action: "quote_expiry", summary: `New quotes will stay open for ${days[1]} days.`, days: Number(days[1]) };
+    const coll = req.match(/on the (.+?) collection/i);
+    if (coll) return { action: "price_rule", summary: `Hide prices on the ${coll[1]} collection.`, audience: "collection", target: coll[1], hide_price: true };
+    if (/guest|logged.?out/i.test(req)) return { action: "price_rule", summary: "Hide prices from logged-out visitors.", audience: "logged_out", hide_price: true };
+    if (/add.*block|button on (my|the) (store|product)/i.test(req)) return { action: "add_block", summary: "Place the Request a Quote block on your product page.", block: "quote_button" };
+    return { action: "ask", summary: "Which page should this apply to? (Local mock, not Claude.)" };
+  }
   return placeholder(tool.input_schema);
 }
 

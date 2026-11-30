@@ -118,3 +118,24 @@ Fixture categories to cover:
 
 Quote Copilot and Reorder Radar are **Growth-only**. Their AI calls follow the same rules (confirm
 screen, validated ids, temp 0) and are gated behind `requireBilling()`.
+
+## Setup assistant (Phase 5, 3.3)
+
+Home › **Set up with Claude** (Growth and Scale, while Claude is switched on). The
+merchant types a request; `setup_assistant` (`app/services/prompts/setup-assistant.ts`)
+forces the `propose_setup_change` tool, temperature 0, and returns ONE of: the quote
+button (on/off, label), a price rule (everyone, logged-out, a customer tag, a product or a
+collection), quote expiry days, a storefront block to place, one clarifying question, or
+"Mannon can't do that".
+
+Server rules (`app/services/setup-assistant.server.ts`):
+- Proposing saves nothing. Product and collection names are matched against the live
+  store (`MannonSetupFind`); no match → "couldn't find", several → one question.
+- A price rule the plan doesn't include is shown with the plan named, without Apply.
+- **Apply** is the merchant's click. The posted proposal is rebuilt field by field
+  (`readPostedProposal`) and saved through the settings screens' own services
+  (`saveWidgetConfig`, `savePriceRule`, `validateSettings` + `updateShopSettings`).
+  Apply returns what **Undo** needs.
+- It never approves quotes, messages buyers, changes a quote's prices, edits theme code
+  or touches billing. A block is placed by the merchant in the theme editor (deep link).
+- 30 requests per store per calendar month (UTC), counted from `AiEvent`.

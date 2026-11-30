@@ -80,12 +80,12 @@ rebuilds what Shopify owns.
 | Quote inbox | Views (All, Needs reply, Open, Accepted, Ordered, Expired), search, counters, PDF, duplicate, decline | All |
 | Buyer portal | Passwordless sign-in link, accept quotes, reorder past orders, invoices, team. English, Arabic (right-to-left) and French | All |
 | Order pad | Quick ordering by item. On Growth and up, paste a purchase order and Claude matches it to the catalog | All; PO reading Growth and up |
-| Draft with Claude | Counter suggestions, replies, follow-up text, email templates, insights. Model `claude-haiku-4-5` | Growth and Scale |
+| Draft with Claude | Counter suggestions, replies, follow-up text, email templates, insights, and the setup assistant on Home (proposes one settings change; nothing is saved until Apply, with Undo; 30 requests a month). Model `claude-haiku-4-5` | Growth and Scale |
 | Net terms, credit, deposits | Terms on the draft order, credit limits, invoices, instalments, pay links | Growth and Scale |
 | Pricing and catalog | Price lists, volume breaks, custom catalogs, catalog sharing, price rules, order rules (minimums, pack sizes) | Starter and up, limits by plan |
-| Buyers | Companies and buyers read from Shopify, wholesale applications, sales reps, credit | Reps: Scale |
+| Buyers | Companies and buyers read from Shopify, wholesale applications, sales reps (each with a discount limit; a bigger discount waits for the owner), credit | Reps: Scale |
 | Analytics | Quote metrics, win rate, pipeline | Basic: Starter. Full: Growth |
-| Integrations | Accounting sync (QuickBooks, Xero), ERP export | Scale |
+| Integrations | Accounting sync (QuickBooks, Xero), ERP export, Zapier (API keys, three triggers) | Scale |
 | White-label and agency | Branded buyer portal, agency organisations | Scale |
 
 Full specs: `docs/prd.md`, and one file per feature in `docs/` (for example
@@ -421,6 +421,16 @@ Lessons that still apply:
     kept). Error messages the server sends back (for example a refused file) are still
     English, and custom quote form fields use the form's own per-language text. The
     extension ships with the next `shopify app deploy`.
+13. **Rep discount caps cover the discount a rep places, not rep-sent counters.** In the
+    rep portal a rep can add an order discount (%) when ordering for a buyer: within their
+    limit it goes on the quote, above it the quote waits for the owner (approve, cut to the
+    limit, remove; Send is blocked until then). The user-flow spec (3.2) also has reps
+    pricing quotes line by line and sending counters themselves, capped against the
+    buyer's price list. Reps can't send counters today, so that part isn't built.
+14. **The setup assistant knows four changes:** the quote button (on/off, label), a price
+    rule (everyone, logged-out, a tag, a product or a collection, matched to the live store),
+    quote expiry days, and opening the theme editor at a block. Anything else it declines
+    or asks one question. It never touches quotes, buyers, prices or billing.
 
 ---
 

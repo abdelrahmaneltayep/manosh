@@ -106,6 +106,14 @@ export function createMockShopify() {
       drafts.set(id, d);
       return { draftOrderCreate: { draftOrder: { id, subtotalPriceSet: d.subtotalPriceSet, totalTaxSet: d.totalTaxSet, totalPriceSet: d.totalPriceSet, totalDiscountsSet: d.totalDiscountsSet, totalShippingPriceSet: d.totalShippingPriceSet }, userErrors: [] } };
     },
+    // Setup assistant: find a product or collection the merchant named (title search).
+    MannonSetupFind: (v) => {
+      const want = String(v.q || "").replace(/^title:"|"$/g, "").toLowerCase();
+      const collections = [{ id: "gid://shopify/Collection/501", title: "Wholesale" }, { id: "gid://shopify/Collection/502", title: "Seasonal" }];
+      const products = MOCK_CATALOG.map((p) => ({ id: p.productId, title: p.title }));
+      const match = (list) => list.filter((x) => x.title.toLowerCase().includes(want));
+      return { products: { nodes: match(products) }, collections: { nodes: match(collections) } };
+    },
     MannonPriceRuleRefs: (v) => ({
       nodes: (v.ids || []).map((id) => {
         const product = MOCK_CATALOG.find((x) => x.productId === id);

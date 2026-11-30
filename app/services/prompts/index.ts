@@ -33,6 +33,7 @@ import "./win-rate-insight"; // AI-12 analytics — win-rate read + action draft
 import "./buyer-summary"; // AI-13 buyers — relationship briefing draft
 import "./upsell-bundle"; // AI-14 quotes — complementary add-on suggestions
 import "./credit-risk-flag"; // AI-15 credit — advisory risk read draft
+import "./setup-assistant"; // Phase 5 (3.3) — setup assistant on Home
 
 export { draftTextFeature, type DraftTextInput } from "./draft-text";
 export { offerCounterFeature, type OfferCounterInput } from "./offer-counter";

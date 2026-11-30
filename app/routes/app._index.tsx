@@ -35,6 +35,8 @@ import { navFlags } from "../lib/nav";
 import { EXPIRING_SOON_DAYS } from "../lib/dashboard";
 import { quoteStatusBadge } from "../lib/quote-status";
 import { formatDate, formatDuration, formatMoney } from "../lib/format";
+import { claudeAccess } from "../config/plans";
+import { SetupAssistantCard } from "../components/SetupAssistantCard";
 
 // Metrics as they arrive on the client (Dates serialized to strings by Remix).
 type Metrics = NonNullable<SerializeFrom<typeof loader>["metrics"]>;
@@ -58,11 +60,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   await syncShopPlan(request, session.shop, billing);
   const shop = await prisma.shop.findUnique({
     where: { shopifyDomain: session.shop },
-    select: { id: true, plan: true, legacyPlan: true, quoteWidgetEnabled: true },
+    select: { id: true, plan: true, legacyPlan: true, quoteWidgetEnabled: true, claudeTrialStartedAt: true, claudeEnabled: true },
   });
   const flags = navFlags(process.env);
   if (!shop) {
-    return { metrics: null, promptReview: false, attention: [], steps: [] as SetupStep[], setupDismissed: false, planSelected: true, analyticsOn: flags.analytics, storefront: null };
+    return { metrics: null, promptReview: false, attention: [], steps: [] as SetupStep[], setupDismissed: false, planSelected: true, analyticsOn: flags.analytics, storefront: null, setupAssistant: false };
   }
   const planSelected = selectedPlanHandle(shop.plan, shop.legacyPlan) !== null;
   const [metrics, promptReview, counts, progress, lastRequestAt] = await Promise.all([
@@ -106,7 +108,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     credit: flags.credit && featureAvailable("netTerms", handle),
     tax: flags.tax && growthTier, // verifying certificates is part of Growth's tax workflow
   });
-  return { metrics, promptReview, attention, steps, setupDismissed: progress.dismissed, planSelected, analyticsOn: flags.analytics, storefront };
+  // The setup assistant shows where Claude is on for this store (plan or trial, and switched on).
+  const setupAssistant = claudeAccess(shop, new Date()).allowed && shop.claudeEnabled !== false;
+  return { metrics, promptReview, attention, steps, setupDismissed: progress.dismissed, planSelected, analyticsOn: flags.analytics, storefront, setupAssistant };
 };
 
 // Two acknowledgements, both append-only Events so they survive reloads:
@@ -414,7 +418,7 @@ function ExpiringSoonCard({ metrics }: { metrics: Metrics }) {
 }
 
 export default function Index() {
-  const { metrics, promptReview, attention, steps, setupDismissed, planSelected, analyticsOn, storefront } = useLoaderData<typeof loader>();
+  const { metrics, promptReview, attention, steps, setupDismissed, planSelected, analyticsOn, storefront, setupAssistant } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
   const reviewFetcher = useFetcher();
   // Review prompt: once the merchant has turned a quote into an order, ask
@@ -443,6 +447,7 @@ export default function Index() {
         <AttentionCard items={attention as AttentionItem[]} />
         {storefront && <StorefrontCard status={storefront as StorefrontStatus} />}
         {showGuide && <SetupGuide steps={steps} />}
+        {setupAssistant && <SetupAssistantCard />}
         {/* The guide's "Choose a plan" step covers this while the guide is open. */}
         {!planSelected && !showGuide && (
           <Banner tone="info" title="You haven’t chosen a plan yet" action={{ content: "Choose a plan", url: "/app/plans" }}>
