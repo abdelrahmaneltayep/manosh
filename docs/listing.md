@@ -8,7 +8,7 @@ benefit-first, honest about scope). Paste each block into the matching field.
 > Pricing, four plans), screenshots, and reviewer instructions now live in
 > [`/SUBMISSION-KIT.md`](../SUBMISSION-KIT.md). This file is the original S18 plan
 > and is kept for history only; where the two differ, the submission kit wins.
-> Placeholder URLs below use `https://mannon.app`.
+> URLs below are the live ones on `https://manosh.fly.dev` (the `mannon.app` domain was never registered).
 
 ---
 
@@ -345,8 +345,8 @@ are asked for and answered, and the Built for Shopify gates.
 
 ## URLs
 
-- **App URL:** `https://mannon.app` (set to the deployed `application_url`)
-- **Privacy policy:** `https://mannon.app/privacy` (served by `app/routes/privacy.tsx`)
+- **App URL:** `https://manosh.fly.dev` (the deployed `application_url`)
+- **Privacy policy:** `https://manosh.fly.dev/privacy` (served by `app/routes/privacy.tsx`)
 - **Support / contact:** `eltayep@support-mannon.com` (the app reads `MANNON_SUPPORT_EMAIL`, with this as the default)
 
 ---

@@ -14,7 +14,10 @@ export async function getAttentionCounts(shopId: string, now = new Date()): Prom
   const [requests, quotesToPrice, expiringSoon, offers, applications, accessRequests, overdueInvoices, taxToVerify, repDiscounts] =
     await Promise.all([
       prisma.quoteRequest.count({ where: { shopId, status: "NEW" } }),
-      prisma.quote.count({ where: { company: { shopId }, status: "SUBMITTED", ...NOT_DEMO_QUOTE } }),
+      // Same rule as the Quotes list's Needs reply view: a quote past its
+      // expiry shows as Expired there (isExpired), even before the hourly
+      // sweep flips its status, so it isn't one to price here either.
+      prisma.quote.count({ where: { company: { shopId }, status: "SUBMITTED", expiresAt: { gt: now }, ...NOT_DEMO_QUOTE } }),
       prisma.quote.count({
         where: { company: { shopId }, status: { in: ["SUBMITTED", "COUNTERED"] }, expiresAt: { gt: now, lte: soon }, ...NOT_DEMO_QUOTE },
       }),
