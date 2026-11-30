@@ -45,7 +45,8 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 
 ### For the owner to decide
 
-- **An older price rule, "Logged-out visitors", is Active now that the plan is Growth.** It hides the price on every product for logged-out visitors, so the demo product hides its price too, and "Hidden prices" doesn't stand out from the other products. To keep only the Wholesale rule: Mannon › Pricing & catalog › Storefront rules › Price rules › row 2 "Logged-out visitors" › Delete. It was left alone because it existed before this run.
+- **Done (owner approved):** the older price rule "Logged-out visitors" was deleted. Only "Collection: Wholesale" is left, and Preview as "a logged-out visitor" now says no rule applies outside Wholesale (`3d-old-rule-deleted.jpg`). Before:
+- An older price rule, "Logged-out visitors", is Active now that the plan is Growth. It hides the price on every product for logged-out visitors, so the demo product hides its price too, and "Hidden prices" doesn't stand out from the other products. To keep only the Wholesale rule: Mannon › Pricing & catalog › Storefront rules › Price rules › row 2 "Logged-out visitors" › Delete. It was left alone because it existed before this run.
 
 ### Listing fields
 
@@ -58,4 +59,4 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 - Theme: draft "Backup before demo setup" (copy of `test-data`); on the live theme, the announcement bar is shown with new text. No code edited.
 - Navigation: the Main menu gets "Try Mannon" with 6 links.
 - Collection: Wholesale (3 products).
-- Mannon: price rule "Collection: Wholesale"; storefront button on; cart requests allowed.
+- Mannon: price rule "Collection: Wholesale" added, old "Logged-out visitors" rule deleted; storefront button on; cart requests allowed.
