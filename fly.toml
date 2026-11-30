@@ -36,6 +36,8 @@ primary_region = "fra"
   MANNON_FF_BUYER_PWA = "true"
   MANNON_FF_CATALOG_SHARE = "true"
   MANNON_FF_WHITE_LABEL = "true"
+  # Zapier is off for now (owner decision, 30 Nov 2026). "true" turns it on.
+  MANNON_FF_ZAPIER = "false"
 
 [deploy]
   # Run Prisma migrations on every release, before the new version goes live.
