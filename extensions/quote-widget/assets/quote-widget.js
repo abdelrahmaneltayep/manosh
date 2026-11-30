@@ -3,10 +3,21 @@
    button + modal, posts to the public API. Anti-spam: a hidden honeypot field +
    a render→submit elapsed timer. */
 (function () {
+  // Storefront languages (Phase 5): shopper-facing text comes from the theme's
+  // locale files through the mannon-i18n snippet; English is the fallback.
+  var I18N = (function () {
+    try { var el = document.querySelector("script[data-mannon-i18n]"); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(key, fallback, vars) {
+    var s = I18N[key];
+    if (typeof s !== "string" || !s || s.indexOf("translation missing") !== -1) s = fallback;
+    if (vars) for (var k in vars) s = s.split("{" + k + "}").join(String(vars[k]));
+    return s;
+  }
   // Phase 4 file uploads: keep in step with app/lib/quote-files.ts.
   var FILE_EXTS = ["pdf", "png", "jpg", "jpeg", "webp", "csv", "xlsx", "docx"];
   var FILE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.docx";
-  var FILE_HELP = "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), up to 5 MB";
+  var FILE_HELP = t("quote.file_help", "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), up to 5 MB");
   var FILE_MAX = 5 * 1024 * 1024;
   var FILE_COUNT = 3;
   var root = document.querySelector("[data-mannon-qw]");
@@ -34,7 +45,7 @@
   // editor it always stays visible so the merchant can place and style it.
   var designMode = Boolean(window.Shopify && window.Shopify.designMode);
   var btn = root.querySelector("[data-mannon-qw-open]");
-  var cfg = { enabled: true, label: btn ? btn.textContent.trim() : "Request a Quote", gated: false, cartEnabled: true, customFields: [] };
+  var cfg = { enabled: true, label: btn ? btn.textContent.trim() : t("quote.button", "Request a Quote"), gated: false, cartEnabled: true, customFields: [] };
   if (btn) btn.addEventListener("click", function () { openModal(cfg); });
 
   function markOff(reason) {
@@ -52,7 +63,10 @@
       if (!d || !d.enabled) { markOff("off in Mannon → Quote forms"); return; }
       if (source === "CART" && !d.cartEnabled) { markOff("not enabled for the cart page (Growth)"); return; }
       cfg = d;
-      if (btn && d.label) btn.textContent = d.label;
+      // A label left at the English default follows the shopper's language.
+      if (d.label && d.label !== "Request a Quote" && d.label !== "Request a quote") {
+        if (btn) btn.textContent = d.label;
+      } else if (btn) d.label = btn.textContent.trim();
     })
     .catch(function () { /* keep the default button working; the API accepts the submission */ });
 
@@ -77,7 +91,7 @@
         return '<label class="mannon-qw-l mannon-qw-cb" ' + lbl + '><input type="checkbox" name="' + name + '"' + req + "> " + esc(f.label) + help + "</label>";
       case "dropdown":
         var opts = (f.options || []).map(function (o) { return '<option value="' + attr(o) + '">' + esc(o) + "</option>"; }).join("");
-        control = '<select name="' + name + '"' + req + "><option value=\"\">Choose…</option>" + opts + "</select>";
+        control = '<select name="' + name + '"' + req + "><option value=\"\">" + esc(t("common.choose", "Choose…")) + "</option>" + opts + "</select>";
         break;
       case "number": control = '<input type="number" name="' + name + '"' + req + ph + ">"; break;
       case "email": control = '<input type="email" name="' + name + '"' + req + ph + ">"; break;
@@ -122,21 +136,21 @@
       : (cfg.customFields || []).map(function (f) {
           return '<label class="mannon-qw-l">' + esc(f.label) + '<input name="cf_' + esc(f.key) + '"></label>';
         }).join("");
-    var title = usingForm ? customForm.name : (cfg.label || "Request a Quote");
+    var title = usingForm ? customForm.name : (cfg.label || t("quote.button", "Request a Quote"));
 
     overlay.innerHTML =
-      '<div class="mannon-qw-modal" role="dialog" aria-modal="true" aria-label="Request a quote">' +
-        '<button class="mannon-qw-x" aria-label="Close">&times;</button>' +
-        '<h2>' + esc(title || "Request a Quote") + '</h2>' +
+      '<div class="mannon-qw-modal" role="dialog" aria-modal="true" aria-label="' + attr(t("quote.dialog_label", "Request a quote")) + '">' +
+        '<button class="mannon-qw-x" aria-label="' + attr(t("common.close", "Close")) + '">&times;</button>' +
+        '<h2>' + esc(title || t("quote.button", "Request a Quote")) + '</h2>' +
         '<form class="mannon-qw-form">' +
-          '<label class="mannon-qw-l">Email<input type="email" name="email" required value="' + attr(root.getAttribute("data-customer-email")) + '"></label>' +
-          '<label class="mannon-qw-l">Company (optional)<input name="companyName"></label>' +
-          '<label class="mannon-qw-l">Quantity<input type="number" name="quantity" min="1" value="1"></label>' +
+          '<label class="mannon-qw-l">' + esc(t("common.email", "Email")) + '<input type="email" name="email" required value="' + attr(root.getAttribute("data-customer-email")) + '"></label>' +
+          '<label class="mannon-qw-l">' + esc(t("quote.company_optional", "Company (optional)")) + '<input name="companyName"></label>' +
+          '<label class="mannon-qw-l">' + esc(t("common.quantity", "Quantity")) + '<input type="number" name="quantity" min="1" value="1"></label>' +
           fields +
-          '<label class="mannon-qw-l">Note (optional)<textarea name="note" rows="2"></textarea></label>' +
+          '<label class="mannon-qw-l">' + esc(t("common.note_optional", "Note (optional)")) + '<textarea name="note" rows="2"></textarea></label>' +
           // Honeypot — visually hidden; a bot fills it, a human never sees it.
           '<input class="mannon-qw-hp" tabindex="-1" autocomplete="off" name="company_url_confirm" aria-hidden="true">' +
-          '<button type="submit" class="mannon-qw-btn">Send request</button>' +
+          '<button type="submit" class="mannon-qw-btn">' + esc(t("quote.send", "Send request")) + '</button>' +
           '<p class="mannon-qw-msg" role="status"></p>' +
         '</form>' +
       '</div>';
@@ -156,7 +170,7 @@
     // F24.4 post-submission control: a custom message, or a redirect on success.
     var successMode = usingForm ? (customForm.successMode || "MESSAGE") : "MESSAGE";
     var redirectUrl = usingForm && successMode === "REDIRECT" ? customForm.successValue : null;
-    var successText = usingForm && successMode === "MESSAGE" && customForm.successValue ? customForm.successValue : "Thanks — we got your request and will reply with pricing.";
+    var successText = usingForm && successMode === "MESSAGE" && customForm.successValue ? customForm.successValue : t("quote.thanks", "Thanks — we got your request and will reply with pricing.");
 
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -193,11 +207,11 @@
       for (var i = 0; i < attached.length; i++) {
         var file = attached[i].file;
         var ext = (file.name.split(".").pop() || "").toLowerCase();
-        if (FILE_EXTS.indexOf(ext) === -1) { msg.textContent = "“" + file.name + "” isn’t a file type we accept (" + FILE_HELP + ")."; return; }
-        if (file.size > FILE_MAX) { msg.textContent = "“" + file.name + "” is larger than 5 MB."; return; }
+        if (FILE_EXTS.indexOf(ext) === -1) { msg.textContent = t("quote.file_type", "“{name}” isn’t a file type we accept ({types}).", { name: file.name, types: FILE_HELP }); return; }
+        if (file.size > FILE_MAX) { msg.textContent = t("quote.file_size", "“{name}” is larger than 5 MB.", { name: file.name }); return; }
       }
-      if (attached.length > FILE_COUNT) { msg.textContent = "You can attach up to " + FILE_COUNT + " files."; return; }
-      msg.textContent = "Sending…";
+      if (attached.length > FILE_COUNT) { msg.textContent = t("quote.file_count", "You can attach up to {count} files.", { count: FILE_COUNT }); return; }
+      msg.textContent = t("common.sending", "Sending…");
       var request;
       if (attached.length) {
         // Answers and files in one request (multipart); no preflight needed.
@@ -214,9 +228,9 @@
           if (res && res.ok) {
             if (redirectUrl) { window.location.href = redirectUrl; return; }
             msg.textContent = successText; f.reset();
-          } else { msg.textContent = (res && res.error) || "Something went wrong. Please try again."; }
+          } else { msg.textContent = (res && res.error) || t("common.error", "Something went wrong. Please try again."); }
         })
-        .catch(function () { msg.textContent = "Something went wrong. Please try again."; });
+        .catch(function () { msg.textContent = t("common.error", "Something went wrong. Please try again."); });
     });
   }
 })();

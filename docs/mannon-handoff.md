@@ -414,6 +414,13 @@ Lessons that still apply:
 11. **Mannon's Zapier app isn't published.** The app, keys and trigger feeds are built
     and checked against Zapier's schema and test harness (`integrations/zapier/README.md`);
     the owner pushes it from a Zapier developer account and sets `MANNON_ZAPIER_INVITE_URL`.
+12. **Storefront languages cover the widgets' own text only.** The theme blocks and
+    scripts read English, French, Spanish, German, Arabic and Brazilian Portuguese from
+    `extensions/quote-widget/locales` (other languages fall back to English; a button
+    label left at its English default follows the shopper's language, a typed one is
+    kept). Error messages the server sends back (for example a refused file) are still
+    English, and custom quote form fields use the form's own per-language text. The
+    extension ships with the next `shopify app deploy`.
 
 ---
 

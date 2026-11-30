@@ -1,1 +1,52 @@
-{}
+{
+  "mannon": {
+    "common": {
+      "email": "Email",
+      "quantity": "Quantity",
+      "note_optional": "Note (optional)",
+      "close": "Close",
+      "sending": "Sending…",
+      "error": "Something went wrong. Please try again.",
+      "choose": "Choose…"
+    },
+    "quote": {
+      "button": "Request a Quote",
+      "dialog_label": "Request a quote",
+      "company_optional": "Company (optional)",
+      "send": "Send request",
+      "thanks": "Thanks — we got your request and will reply with pricing.",
+      "file_help": "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), up to 5 MB",
+      "file_type": "“{name}” isn’t a file type we accept ({types}).",
+      "file_size": "“{name}” is larger than 5 MB.",
+      "file_count": "You can attach up to {count} files."
+    },
+    "capture": {
+      "add": "Add to Quote",
+      "cart": "Request a quote for this cart",
+      "your_quote": "Your quote",
+      "remove": "Remove",
+      "launcher": "Quote ({count})",
+      "empty": "No items yet.",
+      "add_first": "Add a product first.",
+      "request": "Request quote",
+      "thanks": "Thanks — we got your quote and will reply with pricing.",
+      "cart_empty": "Your cart is empty.",
+      "cart_error": "Couldn’t read your cart."
+    },
+    "offer": {
+      "button": "Make an offer",
+      "list_price": "List price: {price} each",
+      "your_offer": "Your offer (per unit)",
+      "send": "Send offer",
+      "enter": "Enter your offer.",
+      "accepted": "Accepted! We’ll email you to finish the order.",
+      "declined": "We can’t meet that price this time — thanks for the offer.",
+      "countered": "We sent a counteroffer. Check your email to accept.",
+      "countered_at": "We countered at {price} each. Check your email to accept.",
+      "thanks": "Thanks — we got your offer and will reply by email."
+    },
+    "gate": {
+      "cta": "Request a Quote"
+    }
+  }
+}

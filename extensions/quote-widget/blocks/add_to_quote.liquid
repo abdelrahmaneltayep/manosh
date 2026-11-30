@@ -17,7 +17,13 @@
   style="--mannon-accent: {{ block.settings.accent | default: '#4F46E5' }};"
 >
   <button type="button" class="mannon-atq-btn" data-mannon-atq-add>
-    {{ block.settings.label | default: 'Add to Quote' }}
+    {%- liquid
+      assign mannon_label = block.settings.label | strip
+      if mannon_label == blank or mannon_label == 'Add to Quote'
+        assign mannon_label = 'mannon.capture.add' | t
+      endif
+    -%}
+    {{ mannon_label }}
   </button>
   {% if request.design_mode %}
     <p class="mannon-editor-note" data-mannon-editor-note>
@@ -26,6 +32,7 @@
   {% endif %}
 </div>
 
+{% render 'mannon-i18n' %}
 <script src="{{ 'quote-capture.js' | asset_url }}" defer></script>
 {{ 'quote-capture.css' | asset_url | stylesheet_tag }}
 
@@ -34,7 +41,7 @@
   "name": "Add to Quote",
   "target": "section",
   "settings": [
-    { "type": "text", "id": "label", "label": "Button label", "default": "Add to Quote" },
+    { "type": "text", "id": "label", "label": "Button label", "default": "Add to Quote", "info": "Leave it as “Add to Quote” to show it in each shopper’s language." },
     { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" },
     { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
   ]

@@ -21,7 +21,13 @@
   style="--mannon-accent: {{ block.settings.accent | default: '#4F46E5' }};"
 >
   <button type="button" class="mannon-mao-btn" data-mannon-mao-open>
-    {{ block.settings.label | default: 'Make an offer' }}
+    {%- liquid
+      assign mannon_label = block.settings.label | strip
+      if mannon_label == blank or mannon_label == 'Make an offer'
+        assign mannon_label = 'mannon.offer.button' | t
+      endif
+    -%}
+    {{ mannon_label }}
   </button>
   {% if request.design_mode %}
     <p class="mannon-editor-note" data-mannon-editor-note>
@@ -30,6 +36,7 @@
   {% endif %}
 </div>
 
+{% render 'mannon-i18n' %}
 <script src="{{ 'make-an-offer.js' | asset_url }}" defer></script>
 {{ 'make-an-offer.css' | asset_url | stylesheet_tag }}
 
@@ -38,7 +45,7 @@
   "name": "Make an Offer",
   "target": "section",
   "settings": [
-    { "type": "text", "id": "label", "label": "Button label", "default": "Make an offer" },
+    { "type": "text", "id": "label", "label": "Button label", "default": "Make an offer", "info": "Leave it as “Make an offer” to show it in each shopper’s language." },
     { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" },
     { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
   ]

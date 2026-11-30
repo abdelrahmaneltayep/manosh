@@ -1,0 +1,52 @@
+{
+  "mannon": {
+    "common": {
+      "email": "E-Mail",
+      "quantity": "Menge",
+      "note_optional": "Anmerkung (optional)",
+      "close": "Schließen",
+      "sending": "Wird gesendet …",
+      "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "choose": "Auswählen …"
+    },
+    "quote": {
+      "button": "Angebot anfragen",
+      "dialog_label": "Angebot anfragen",
+      "company_optional": "Firma (optional)",
+      "send": "Anfrage senden",
+      "thanks": "Danke, wir haben deine Anfrage erhalten und melden uns mit Preisen.",
+      "file_help": "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), bis 5 MB",
+      "file_type": "„{name}“ ist kein unterstützter Dateityp ({types}).",
+      "file_size": "„{name}“ ist größer als 5 MB.",
+      "file_count": "Du kannst bis zu {count} Dateien anhängen."
+    },
+    "capture": {
+      "add": "Zum Angebot hinzufügen",
+      "cart": "Angebot für diesen Warenkorb anfragen",
+      "your_quote": "Dein Angebot",
+      "remove": "Entfernen",
+      "launcher": "Angebot ({count})",
+      "empty": "Noch keine Artikel.",
+      "add_first": "Füge zuerst ein Produkt hinzu.",
+      "request": "Angebot anfragen",
+      "thanks": "Danke, wir haben deine Angebotsanfrage erhalten und melden uns mit Preisen.",
+      "cart_empty": "Dein Warenkorb ist leer.",
+      "cart_error": "Dein Warenkorb konnte nicht gelesen werden."
+    },
+    "offer": {
+      "button": "Preisvorschlag machen",
+      "list_price": "Listenpreis: {price} pro Stück",
+      "your_offer": "Dein Preisvorschlag (pro Stück)",
+      "send": "Vorschlag senden",
+      "enter": "Gib deinen Preisvorschlag ein.",
+      "accepted": "Angenommen! Wir schicken dir eine E-Mail, um die Bestellung abzuschließen.",
+      "declined": "Diesen Preis können wir diesmal leider nicht annehmen. Danke für deinen Vorschlag.",
+      "countered": "Wir haben dir ein Gegenangebot geschickt. Prüfe deine E-Mails, um es anzunehmen.",
+      "countered_at": "Unser Gegenangebot: {price} pro Stück. Prüfe deine E-Mails, um es anzunehmen.",
+      "thanks": "Danke, wir haben deinen Vorschlag erhalten und antworten per E-Mail."
+    },
+    "gate": {
+      "cta": "Angebot anfragen"
+    }
+  }
+}

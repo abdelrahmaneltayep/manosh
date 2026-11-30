@@ -1,0 +1,52 @@
+{
+  "mannon": {
+    "common": {
+      "email": "Correo electrónico",
+      "quantity": "Cantidad",
+      "note_optional": "Nota (opcional)",
+      "close": "Cerrar",
+      "sending": "Enviando…",
+      "error": "Algo salió mal. Inténtalo de nuevo.",
+      "choose": "Elegir…"
+    },
+    "quote": {
+      "button": "Solicitar presupuesto",
+      "dialog_label": "Solicitar presupuesto",
+      "company_optional": "Empresa (opcional)",
+      "send": "Enviar solicitud",
+      "thanks": "Gracias, recibimos tu solicitud y te responderemos con los precios.",
+      "file_help": "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), hasta 5 MB",
+      "file_type": "«{name}» no es un tipo de archivo aceptado ({types}).",
+      "file_size": "«{name}» supera los 5 MB.",
+      "file_count": "Puedes adjuntar hasta {count} archivos."
+    },
+    "capture": {
+      "add": "Añadir al presupuesto",
+      "cart": "Solicitar presupuesto para este carrito",
+      "your_quote": "Tu presupuesto",
+      "remove": "Quitar",
+      "launcher": "Presupuesto ({count})",
+      "empty": "Aún no hay artículos.",
+      "add_first": "Primero añade un producto.",
+      "request": "Solicitar presupuesto",
+      "thanks": "Gracias, recibimos tu presupuesto y te responderemos con los precios.",
+      "cart_empty": "Tu carrito está vacío.",
+      "cart_error": "No pudimos leer tu carrito."
+    },
+    "offer": {
+      "button": "Hacer una oferta",
+      "list_price": "Precio de lista: {price} por unidad",
+      "your_offer": "Tu oferta (por unidad)",
+      "send": "Enviar oferta",
+      "enter": "Escribe tu oferta.",
+      "accepted": "¡Aceptada! Te enviaremos un correo para completar el pedido.",
+      "declined": "Esta vez no podemos aceptar ese precio. Gracias por tu oferta.",
+      "countered": "Te enviamos una contraoferta. Revisa tu correo para aceptarla.",
+      "countered_at": "Te ofrecemos {price} por unidad. Revisa tu correo para aceptar.",
+      "thanks": "Gracias, recibimos tu oferta y te responderemos por correo."
+    },
+    "gate": {
+      "cta": "Solicitar presupuesto"
+    }
+  }
+}

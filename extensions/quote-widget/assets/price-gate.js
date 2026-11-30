@@ -35,7 +35,8 @@
       if (d.hideAtc) hideAll(root.getAttribute("data-atc-selector"));
 
       var cta = root.querySelector("[data-mannon-pg-cta]");
-      if (d.ctaLabel) cta.textContent = d.ctaLabel;
+      // A label left at the English default follows the shopper's language.
+      if (d.ctaLabel && d.ctaLabel !== "Request a Quote" && d.ctaLabel !== "Request a quote") cta.textContent = d.ctaLabel;
       cta.hidden = false;
       cta.addEventListener("click", function () {
         var url = root.getAttribute("data-quote-url");

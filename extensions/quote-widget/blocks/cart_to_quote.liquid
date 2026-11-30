@@ -12,7 +12,13 @@
   style="--mannon-accent: {{ block.settings.accent | default: '#4F46E5' }};"
 >
   <button type="button" class="mannon-c2q-btn" data-mannon-c2q-btn>
-    {{ block.settings.label | default: 'Request a quote for this cart' }}
+    {%- liquid
+      assign mannon_label = block.settings.label | strip
+      if mannon_label == blank or mannon_label == 'Request a quote for this cart'
+        assign mannon_label = 'mannon.capture.cart' | t
+      endif
+    -%}
+    {{ mannon_label }}
   </button>
   {% if request.design_mode %}
     <p class="mannon-editor-note" data-mannon-editor-note>
@@ -21,6 +27,7 @@
   {% endif %}
 </div>
 
+{% render 'mannon-i18n' %}
 <script src="{{ 'quote-capture.js' | asset_url }}" defer></script>
 {{ 'quote-capture.css' | asset_url | stylesheet_tag }}
 
@@ -29,7 +36,7 @@
   "name": "Convert Cart to Quote",
   "target": "section",
   "settings": [
-    { "type": "text", "id": "label", "label": "Button label", "default": "Request a quote for this cart" },
+    { "type": "text", "id": "label", "label": "Button label", "default": "Request a quote for this cart", "info": "Leave it as “Request a quote for this cart” to show it in each shopper’s language." },
     { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" },
     { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
   ]

@@ -1,0 +1,52 @@
+{
+  "mannon": {
+    "common": {
+      "email": "E-mail",
+      "quantity": "Quantité",
+      "note_optional": "Note (facultatif)",
+      "close": "Fermer",
+      "sending": "Envoi…",
+      "error": "Une erreur s’est produite. Veuillez réessayer.",
+      "choose": "Choisir…"
+    },
+    "quote": {
+      "button": "Demander un devis",
+      "dialog_label": "Demander un devis",
+      "company_optional": "Entreprise (facultatif)",
+      "send": "Envoyer la demande",
+      "thanks": "Merci, nous avons bien reçu votre demande et vous répondrons avec nos prix.",
+      "file_help": "PDF, PNG, JPEG, WEBP, CSV, Excel (XLSX), Word (DOCX), 5 Mo maximum",
+      "file_type": "« {name} » n’est pas un type de fichier accepté ({types}).",
+      "file_size": "« {name} » dépasse 5 Mo.",
+      "file_count": "Vous pouvez joindre jusqu’à {count} fichiers."
+    },
+    "capture": {
+      "add": "Ajouter au devis",
+      "cart": "Demander un devis pour ce panier",
+      "your_quote": "Votre devis",
+      "remove": "Retirer",
+      "launcher": "Devis ({count})",
+      "empty": "Aucun article pour l’instant.",
+      "add_first": "Ajoutez d’abord un produit.",
+      "request": "Demander le devis",
+      "thanks": "Merci, nous avons bien reçu votre devis et vous répondrons avec nos prix.",
+      "cart_empty": "Votre panier est vide.",
+      "cart_error": "Impossible de lire votre panier."
+    },
+    "offer": {
+      "button": "Faire une offre",
+      "list_price": "Prix catalogue : {price} l’unité",
+      "your_offer": "Votre offre (par unité)",
+      "send": "Envoyer l’offre",
+      "enter": "Saisissez votre offre.",
+      "accepted": "Acceptée ! Nous vous enverrons un e-mail pour finaliser la commande.",
+      "declined": "Nous ne pouvons pas accepter ce prix cette fois-ci. Merci pour votre offre.",
+      "countered": "Nous vous avons fait une contre-offre. Consultez vos e-mails pour l’accepter.",
+      "countered_at": "Nous proposons {price} l’unité. Consultez vos e-mails pour accepter.",
+      "thanks": "Merci, nous avons bien reçu votre offre et vous répondrons par e-mail."
+    },
+    "gate": {
+      "cta": "Demander un devis"
+    }
+  }
+}

@@ -3,6 +3,17 @@
    API. Anti-spam: a hidden honeypot field + a render→submit elapsed timer. On
    Scale the buyer can get an instant answer; on Growth it's reviewed by email. */
 (function () {
+  // Storefront languages (Phase 5): shopper-facing text comes from the theme's
+  // locale files through the mannon-i18n snippet; English is the fallback.
+  var I18N = (function () {
+    try { var el = document.querySelector("script[data-mannon-i18n]"); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(key, fallback, vars) {
+    var s = I18N[key];
+    if (typeof s !== "string" || !s || s.indexOf("translation missing") !== -1) s = fallback;
+    if (vars) for (var k in vars) s = s.split("{" + k + "}").join(String(vars[k]));
+    return s;
+  }
   var root = document.querySelector("[data-mannon-mao]");
   if (!root) return;
 
@@ -16,7 +27,7 @@
   // button when the merchant turned the surface off — never in the theme editor.
   var designMode = Boolean(window.Shopify && window.Shopify.designMode);
   var btn = root.querySelector("[data-mannon-mao-open]");
-  var cfg = { enabled: true, label: btn ? btn.textContent.trim() : "Make an offer", surfaces: { button: true }, instant: false };
+  var cfg = { enabled: true, label: btn ? btn.textContent.trim() : t("offer.button", "Make an offer"), surfaces: { button: true }, instant: false };
   if (btn) btn.addEventListener("click", function () { openModal(cfg); });
 
   function markOff(reason) {
@@ -35,11 +46,15 @@
       if (!d || !d.enabled) { markOff("off in Mannon"); return; }
       if (!d.surfaces || !d.surfaces.button) { markOff("off for the button surface in Mannon → Offers"); return; }
       cfg = d;
-      if (btn && d.label) btn.textContent = d.label;
+      // A label left at the English default follows the shopper's language.
+      if (d.label && d.label !== "Make an offer" && d.label !== "Make an Offer") {
+        if (btn) btn.textContent = d.label;
+      } else if (btn) d.label = btn.textContent.trim();
     })
     .catch(function () { /* keep the default button working; the API decides on submit */ });
 
   function esc(s) { return String(s == null ? "" : s); }
+  function attr(s) { return esc(s).replace(/"/g, "&quot;"); }
   function num(s) { var n = parseFloat(String(s).replace(/[^0-9.]/g, "")); return isFinite(n) ? n : 0; }
 
   function openModal(cfg) {
@@ -47,18 +62,18 @@
     var overlay = document.createElement("div");
     overlay.className = "mannon-mao-overlay";
     overlay.innerHTML =
-      '<div class="mannon-mao-modal" role="dialog" aria-modal="true" aria-label="Make an offer">' +
-        '<button class="mannon-mao-x" aria-label="Close">&times;</button>' +
-        '<h2>' + esc(cfg.label || "Make an offer") + '</h2>' +
-        (unitList > 0 ? '<p class="mannon-mao-list">List price: ' + unitList.toFixed(2) + ' each</p>' : "") +
+      '<div class="mannon-mao-modal" role="dialog" aria-modal="true" aria-label="' + attr(t("offer.button", "Make an offer")) + '">' +
+        '<button class="mannon-mao-x" aria-label="' + attr(t("common.close", "Close")) + '">&times;</button>' +
+        '<h2>' + esc(cfg.label || t("offer.button", "Make an offer")) + '</h2>' +
+        (unitList > 0 ? '<p class="mannon-mao-list">' + esc(t("offer.list_price", "List price: {price} each", { price: unitList.toFixed(2) })) + '</p>' : "") +
         '<form class="mannon-mao-form">' +
-          '<label class="mannon-mao-l">Email<input type="email" name="email" required value="' + esc(root.getAttribute("data-customer-email")) + '"></label>' +
-          '<label class="mannon-mao-l">Quantity<input type="number" name="quantity" min="1" value="1"></label>' +
-          '<label class="mannon-mao-l">Your offer (per unit)<input type="number" name="offer" min="0" step="0.01" required></label>' +
-          '<label class="mannon-mao-l">Note (optional)<textarea name="note" rows="2"></textarea></label>' +
+          '<label class="mannon-mao-l">' + esc(t("common.email", "Email")) + '<input type="email" name="email" required value="' + esc(root.getAttribute("data-customer-email")) + '"></label>' +
+          '<label class="mannon-mao-l">' + esc(t("common.quantity", "Quantity")) + '<input type="number" name="quantity" min="1" value="1"></label>' +
+          '<label class="mannon-mao-l">' + esc(t("offer.your_offer", "Your offer (per unit)")) + '<input type="number" name="offer" min="0" step="0.01" required></label>' +
+          '<label class="mannon-mao-l">' + esc(t("common.note_optional", "Note (optional)")) + '<textarea name="note" rows="2"></textarea></label>' +
           // Honeypot — visually hidden; a bot fills it, a human never sees it.
           '<input class="mannon-mao-hp" tabindex="-1" autocomplete="off" name="company_url_confirm" aria-hidden="true">' +
-          '<button type="submit" class="mannon-mao-btn">Send offer</button>' +
+          '<button type="submit" class="mannon-mao-btn">' + esc(t("offer.send", "Send offer")) + '</button>' +
           '<p class="mannon-mao-msg" role="status"></p>' +
         '</form>' +
       '</div>';
@@ -74,7 +89,7 @@
       var qty = parseInt(f.quantity.value, 10) || 1;
       var unitOffer = num(f.offer.value);
       var msg = f.querySelector(".mannon-mao-msg");
-      if (!(unitOffer > 0)) { msg.textContent = "Enter your offer."; return; }
+      if (!(unitOffer > 0)) { msg.textContent = t("offer.enter", "Enter your offer."); return; }
 
       var payload = {
         shop: shop,
@@ -92,7 +107,7 @@
           listPrice: unitList
         }]
       };
-      msg.textContent = "Sending…";
+      msg.textContent = t("common.sending", "Sending…");
       fetch(appUrl + "/api/offer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,22 +115,23 @@
       })
         .then(function (r) { return r.json(); })
         .then(function (res) {
-          if (!res || !res.ok) { msg.textContent = (res && res.error) || "Something went wrong. Please try again."; return; }
+          if (!res || !res.ok) { msg.textContent = (res && res.error) || t("common.error", "Something went wrong. Please try again."); return; }
           msg.textContent = outcomeMessage(res.outcome, res.counterTotal, qty);
           if (res.outcome === "accepted" || res.outcome === "declined") f.querySelector(".mannon-mao-btn").disabled = true;
         })
-        .catch(function () { msg.textContent = "Something went wrong. Please try again."; });
+        .catch(function () { msg.textContent = t("common.error", "Something went wrong. Please try again."); });
     });
   }
 
   function outcomeMessage(outcome, counterTotal, qty) {
     switch (outcome) {
-      case "accepted": return "Accepted! We’ll email you to finish the order.";
-      case "declined": return "We can’t meet that price this time — thanks for the offer.";
+      case "accepted": return t("offer.accepted", "Accepted! We’ll email you to finish the order.");
+      case "declined": return t("offer.declined", "We can’t meet that price this time — thanks for the offer.");
       case "countered":
-        var per = counterTotal && qty ? " at " + (counterTotal / qty).toFixed(2) + " each" : "";
-        return "We countered" + per + ". Check your email to accept.";
-      default: return "Thanks — we got your offer and will reply by email.";
+        return counterTotal && qty
+          ? t("offer.countered_at", "We countered at {price} each. Check your email to accept.", { price: (counterTotal / qty).toFixed(2) })
+          : t("offer.countered", "We sent a counteroffer. Check your email to accept.");
+      default: return t("offer.thanks", "Thanks — we got your offer and will reply by email.");
     }
   }
 })();
