@@ -192,9 +192,15 @@ describe.skipIf(!hasDb)("Phase 2 email", () => {
     const warning = await prisma.quoteFollowup.findFirstOrThrow({ where: { quoteId: quote.id, kind: "EXPIRY_WARNING" } });
     expect(Math.round((quote.expiresAt.getTime() - warning.scheduledFor.getTime()) / 86_400_000)).toBe(3);
 
-    const at = new Date(warning.scheduledFor.getTime() + 60_000);
-    // Business hours apply; use a weekday at 10:00 in the store's (UTC) zone.
-    const run = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 10));
+    // Just after it's due, moved into business hours (Mon–Fri 9–18 in the
+    // store's UTC zone) so the run doesn't depend on the time the test runs.
+    const run = new Date(warning.scheduledFor.getTime() + 60_000);
+    if (run.getUTCHours() >= 17) {
+      run.setUTCDate(run.getUTCDate() + 1);
+      run.setUTCHours(10, 0, 0, 0);
+    } else if (run.getUTCHours() < 9) {
+      run.setUTCHours(10, 0, 0, 0);
+    }
     while ([0, 6].includes(run.getUTCDay())) run.setUTCDate(run.getUTCDate() + 1);
     await dispatchForShop("mail.myshopify.com", BASE_URL, run);
     await dispatchForShop("mail.myshopify.com", BASE_URL, run);

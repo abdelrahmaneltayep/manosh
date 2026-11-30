@@ -318,9 +318,16 @@ export function setMailTransport(next: MailTransport | null): void {
   transport = next;
 }
 
+/**
+ * Email through Postmark is off for now (owner decision, 30 Nov 2026): it runs
+ * only when MANNON_FF_EMAIL=true, even if a Postmark token is set. While off,
+ * the app keeps its Copy actions (copy link, copy message) everywhere.
+ */
+export const EMAIL_ENABLED = () => process.env.MANNON_FF_EMAIL === "true";
+
 function activeTransport(): MailTransport | null {
   if (transport) return transport;
-  return process.env.POSTMARK_SERVER_TOKEN ? postmarkTransport() : null;
+  return EMAIL_ENABLED() && process.env.POSTMARK_SERVER_TOKEN ? postmarkTransport() : null;
 }
 
 /**

@@ -225,3 +225,21 @@ describe.skipIf(!hasDb)("with a provider connected", () => {
     expect(events[0].payload).toMatchObject({ manual: true, via: "email" });
   });
 });
+
+describe("email through Postmark is off for now", () => {
+  it("a Postmark token alone sends nothing; it takes MANNON_FF_EMAIL=true", async () => {
+    const { emailDeliveryEnabled, setMailTransport } = await import("./mailer.server");
+    const env = { ...process.env };
+    try {
+      setMailTransport(null);
+      process.env.MANNON_MAIL_FROM = "quotes@support-mannon.com";
+      process.env.POSTMARK_SERVER_TOKEN = "token-set-on-fly";
+      delete process.env.MANNON_FF_EMAIL;
+      expect(emailDeliveryEnabled()).toBe(false);
+      process.env.MANNON_FF_EMAIL = "true";
+      expect(emailDeliveryEnabled()).toBe(true);
+    } finally {
+      process.env = env;
+    }
+  });
+});

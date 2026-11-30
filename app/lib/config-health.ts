@@ -59,13 +59,14 @@ export const OPTIONAL_INTEGRATIONS = [
   "XERO_CLIENT_SECRET",
   "CRON_SECRET",
   "MANNON_MAIL_FROM",
-  "POSTMARK_SERVER_TOKEN",
+  "POSTMARK_SERVER_TOKEN", // used only with MANNON_FF_EMAIL=true (email is off for now)
   "SENTRY_DSN",
   "POSTHOG_API_KEY",
 ] as const;
 
 // Feature flags → the feature they gate.
 export const FEATURE_FLAGS: Array<{ flag: string; feature: string }> = [
+  { flag: "MANNON_FF_EMAIL", feature: "Email through Postmark (off for now)" },
   { flag: "MANNON_FF_AI_QUOTE", feature: "F1 AI Quote Assistant" },
   { flag: "MANNON_FF_CREDIT", feature: "F2 Net terms + credit" },
   { flag: "MANNON_FF_PRICELISTS", feature: "F3 Price lists" },

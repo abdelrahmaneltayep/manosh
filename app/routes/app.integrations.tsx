@@ -5,7 +5,7 @@ import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { SectionTabs } from "../components/SectionTabs";
-import { emailDeliveryEnabled } from "../services/mailer.server";
+import { EMAIL_ENABLED, emailDeliveryEnabled } from "../services/mailer.server";
 import { integrationRows } from "../lib/integrations";
 import { navFlags } from "../lib/nav";
 import { shopPlanHandle } from "../lib/plan-features";
@@ -27,7 +27,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     rows: integrationRows({
       plan: shopPlanHandle(shop),
-      flags: { erp: flags.erp, accounting: flags.accounting },
+      flags: { erp: flags.erp, accounting: flags.accounting, email: EMAIL_ENABLED() },
       emailConnected: emailDeliveryEnabled(),
       claudeEnabled: shop?.claudeEnabled ?? true,
       accounting: accounting ? { provider: accounting.provider, status: accounting.status } : null,

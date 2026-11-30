@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { integrationRows, type IntegrationInput } from "./integrations";
 
-const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null };
+const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true, email: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null };
 
 describe("Settings › Integrations rows", () => {
   it("one row per integration, each with its plan", () => {
@@ -25,7 +25,11 @@ describe("Settings › Integrations rows", () => {
     expect(rows.find((r) => r.id === "erp")).toMatchObject({ status: "Paused", tone: "warning", action: { content: "Manage" } });
   });
 
+  it("leaves out Email while email sending is switched off (for now)", () => {
+    expect(integrationRows({ ...base, flags: { ...base.flags, email: false } }).map((r) => r.id)).toEqual(["claude", "accounting", "erp"]);
+  });
+
   it("leaves out integrations switched off in this app", () => {
-    expect(integrationRows({ ...base, flags: { erp: false, accounting: false } }).map((r) => r.id)).toEqual(["email", "claude"]);
+    expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true } }).map((r) => r.id)).toEqual(["email", "claude"]);
   });
 });

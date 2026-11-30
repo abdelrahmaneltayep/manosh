@@ -5,7 +5,7 @@ import type { PlanHandle } from "./billing-v3";
 
 export interface IntegrationInput {
   plan: PlanHandle;
-  flags: { erp: boolean; accounting: boolean };
+  flags: { erp: boolean; accounting: boolean; email: boolean };
   emailConnected: boolean;
   claudeEnabled: boolean;
   accounting: { provider: string; status: string } | null;
@@ -28,7 +28,9 @@ function gated(feature: PlanFeature, plan: PlanHandle) {
 }
 
 export function integrationRows(i: IntegrationInput): IntegrationRow[] {
-  const rows: IntegrationRow[] = [
+  const rows: IntegrationRow[] = [];
+  // Email (Postmark) is off for now; its row returns with MANNON_FF_EMAIL.
+  if (i.flags.email) rows.push(
     {
       id: "email",
       name: "Email (Postmark)",
@@ -38,7 +40,7 @@ export function integrationRows(i: IntegrationInput): IntegrationRow[] {
       tone: i.emailConnected ? "success" : "attention",
       action: { content: "Notifications", url: "/app/notifications" },
     },
-  ];
+  );
   const claude = gated("draftWithClaude", i.plan);
   rows.push({
     id: "claude",

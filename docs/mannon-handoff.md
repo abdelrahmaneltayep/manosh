@@ -223,7 +223,7 @@ Names only; values live in Fly secrets and must never be printed or committed.
 | Required | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SCOPES`, `SHOPIFY_APP_URL`, `SESSION_SECRET`, `DATABASE_URL` |
 | AI | `ANTHROPIC_API_KEY` |
 | Scheduled jobs | `CRON_SECRET` |
-| Email | `MANNON_MAIL_FROM`, `POSTMARK_SERVER_TOKEN` (secret), optional `POSTMARK_MESSAGE_STREAM` (see section 11, gap 1) |
+| Email | Off for now. Turned on by `MANNON_FF_EMAIL=true` plus `MANNON_MAIL_FROM` and `POSTMARK_SERVER_TOKEN` (secret); optional `POSTMARK_MESSAGE_STREAM` (see section 11, gap 1) |
 | Integrations | `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `MANNON_ENCRYPTION_KEY`, `MANNON_VAPID_PUBLIC_KEY`, `MANNON_VAPID_PRIVATE_KEY` |
 | Monitoring | `SENTRY_DSN`, `POSTHOG_API_KEY`, `POSTHOG_HOST` |
 | Other | `MANNON_DEMO_SHOP`, `MANNON_MERCHANT_ALERT_EMAIL`, `SHOPIFY_APP_HANDLE` |
@@ -296,8 +296,8 @@ known buyers into quotes.
 fly ssh console -C "npx tsx scripts/backfill-requests-to-quotes.mts"
 ```
 
-Email needs `MANNON_MAIL_FROM` and the `POSTMARK_SERVER_TOKEN` secret (section 7);
-scheduled jobs need `CRON_SECRET` (section 9.3).
+Email is off for now: no Postmark setup is needed (section 11, gap 1). Scheduled
+jobs need `CRON_SECRET` (section 9.3).
 
 ### 9.2 Billing
 
@@ -367,9 +367,12 @@ Lessons that still apply:
 
 ## 11. Known gaps (verified, most important first)
 
-1. **Email is built on Postmark but not switched on in production.** Delivery is on
-   when `MANNON_MAIL_FROM` (quotes@support-mannon.com) and the Fly secret
-   `POSTMARK_SERVER_TOKEN` are both set; `emailDeliveryEnabled()` in
+1. **Email is off for now (owner decision, 30 Nov 2026).** The Postmark code stays
+   but runs only with `MANNON_FF_EMAIL=true`, even if a token is set, and the Email
+   row is hidden from Settings › Integrations. To turn it on later: verify the
+   sender in Postmark, set `MANNON_FF_EMAIL=true`, `MANNON_MAIL_FROM`
+   (quotes@support-mannon.com) and the Fly secret `POSTMARK_SERVER_TOKEN`.
+   `emailDeliveryEnabled()` in
    `app/services/mailer.server.ts` is the single switch. Until then `sendEmail`
    reports `skipped` and every "send" action is a Copy action
    (`app/lib/email-delivery.ts`). Every send is logged in `EmailDelivery`; a failed
