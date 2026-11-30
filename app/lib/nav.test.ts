@@ -6,8 +6,14 @@ import {
   SECTION_GROUPS,
   GROUP_OF_TAB,
   lockedTabs,
+  openPages,
+  tabPages,
+  tabUrl,
+  TAB_OF_PAGE,
   type NavFlags,
 } from "./nav";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const ALL_ON: NavFlags = {
   quoteRequests: true, quoteForms: true, priceRules: true, offers: true, followups: true,
@@ -54,54 +60,53 @@ describe("navFlags", () => {
   });
 });
 
-describe("merged IA — visibleNavParents (22 pages → 7)", () => {
-  it("shows exactly the 7 parents when every flag is on", () => {
+describe("merged IA — visibleNavParents (slice 11: seven nav items)", () => {
+  it("shows Home + 6 parents in the review's order when every flag is on", () => {
     const labels = visibleNavParents(ALL_ON).map((p) => p.label);
-    expect(labels).toEqual([
-      "Quotes",
-      "Quote forms",
-      "Pricing & catalog",
-      "Buyers",
-      "Analytics",
-      "Settings",
-      "Pricing plans",
-    ]);
+    expect(labels).toEqual(["Quotes", "Buyers", "Pricing & catalog", "Quote forms", "Analytics", "Settings"]);
   });
 
-  it("each parent links to its first enabled tab (never a 404)", () => {
+  it("each parent links to its first switched-on page (never a 404)", () => {
     const byLabel = Object.fromEntries(visibleNavParents(ALL_ON).map((p) => [p.label, p.url]));
     expect(byLabel["Quotes"]).toBe("/app/quotes");
     expect(byLabel["Quote forms"]).toBe("/app/quote-forms");
     expect(byLabel["Pricing & catalog"]).toBe("/app/price-lists");
     expect(byLabel["Buyers"]).toBe("/app/buyers");
     expect(byLabel["Settings"]).toBe("/app/settings");
-    expect(byLabel["Pricing plans"]).toBe("/app/plans");
   });
 
-  it("hides a flag-gated group entirely when all its tabs are off", () => {
-    // forms group = quote-forms + languages, both flagged
-    const flags = { ...ALL_OFF, quoteForms: false, i18n: false };
-    const labels = visibleNavParents(flags).map((p) => p.label);
-    expect(labels).not.toContain("Quote forms");
-    expect(labels).not.toContain("Pricing & catalog"); // all pricing tabs off too
-  });
-
-  it("puts every inbox in the Quotes group and applications under Buyers (JTBD IA)", () => {
-    expect(SECTION_GROUPS.quotes.map((t) => t.id)).toEqual(["quotes", "requests", "offers", "followups"]);
-    expect(SECTION_GROUPS.buyers.map((t) => t.id)).toEqual(["buyers", "reps", "credit"]);
-    expect(SECTION_GROUPS.pricing.map((t) => t.id)).toEqual(["price-lists", "catalogs", "catalog-sharing", "price-rules", "order-rules"]);
-  });
-
-  it("keeps core parents (Quotes/Buyers/Settings/Pricing plans) even with all flags off", () => {
+  it("hides a flag-gated group entirely when all its pages are off", () => {
     const labels = visibleNavParents(ALL_OFF).map((p) => p.label);
-    expect(labels).toEqual(["Quotes", "Buyers", "Settings", "Pricing plans"]);
+    expect(labels).not.toContain("Quote forms");
+    expect(labels).not.toContain("Pricing & catalog");
   });
 
-  it("points a group at its first ENABLED tab when the default tab's flag is off", () => {
-    // forms: quote-forms off, languages on → parent should land on Languages
-    const flags = { ...ALL_OFF, i18n: true };
-    const forms = visibleNavParents(flags).find((p) => p.label === "Quote forms");
-    expect(forms?.url).toBe("/app/i18n");
+  it("groups pages as the review asked", () => {
+    expect(SECTION_GROUPS.quotes.map((t) => t.id)).toEqual(["quotes"]);
+    expect(SECTION_GROUPS.buyers.map((t) => t.id)).toEqual(["buyers", "credit"]);
+    expect(SECTION_GROUPS.pricing.map((t) => t.label)).toEqual(["Price lists & catalogs", "Storefront rules"]);
+    expect(SECTION_GROUPS.forms.map((t) => t.id)).toEqual(["quote-forms"]);
+    expect(SECTION_GROUPS.settings.map((t) => t.label)).toEqual([
+      "General", "Notifications", "Languages & currencies", "Tax", "Team", "Integrations", "Plan",
+    ]);
+  });
+
+  it("puts each old page under its new tab", () => {
+    expect(TAB_OF_PAGE["requests"]).toBe("quotes");
+    expect(TAB_OF_PAGE["offers"]).toBe("quotes");
+    expect(TAB_OF_PAGE["followups"]).toBe("quotes");
+    expect(TAB_OF_PAGE["catalogs"]).toBe("price-lists");
+    expect(TAB_OF_PAGE["catalog-sharing"]).toBe("price-lists");
+    expect(TAB_OF_PAGE["order-rules"]).toBe("price-rules");
+    expect(TAB_OF_PAGE["reps"]).toBe("team");
+    expect(TAB_OF_PAGE["payments"]).toBe("integrations");
+    expect(TAB_OF_PAGE["agency"]).toBe("integrations");
+    expect(GROUP_OF_TAB["languages"]).toBe("settings");
+    expect(GROUP_OF_TAB["plan"]).toBe("settings");
+  });
+
+  it("keeps core parents (Quotes/Buyers/Settings) even with all flags off", () => {
+    expect(visibleNavParents(ALL_OFF).map((p) => p.label)).toEqual(["Quotes", "Buyers", "Settings"]);
   });
 
   it("Analytics is standalone — shown only when its flag is on", () => {
@@ -110,9 +115,27 @@ describe("merged IA — visibleNavParents (22 pages → 7)", () => {
   });
 });
 
+describe("tabs that hold several pages", () => {
+  const rules = SECTION_GROUPS.pricing.find((t) => t.id === "price-rules")!;
+  it("lands on the first page the plan opens", () => {
+    expect(tabUrl(rules, ALL_ON, "starter")).toBe("/app/price-rules");
+    // Price rules need Starter: on Free the tab opens on Order rules.
+    expect(tabUrl(rules, ALL_ON, "free")).toBe("/app/order-rules");
+    expect(openPages(rules, ALL_ON, "free").map((p) => p.id)).toEqual(["order-rules"]);
+  });
+  it("falls back to a switched-on locked page, else null", () => {
+    expect(tabUrl(rules, { ...ALL_OFF, priceRules: true }, "free")).toBe("/app/price-rules");
+    expect(tabUrl(rules, ALL_OFF, "free")).toBeNull();
+  });
+  it("its own page keeps a short name in the sub-navigation", () => {
+    expect(tabPages(SECTION_GROUPS.pricing[0]).map((p) => p.label)).toEqual(["Price lists", "Catalogs", "Catalog sharing"]);
+  });
+});
+
 describe("firstEnabledTabUrl", () => {
-  it("returns the first on tab; null when the group is fully off", () => {
+  it("returns the first switched-on page; null when the group is fully off", () => {
     expect(firstEnabledTabUrl("pricing", ALL_ON)).toBe("/app/price-lists");
+    expect(firstEnabledTabUrl("pricing", { ...ALL_OFF, catalogs: true })).toBe("/app/catalogs");
     expect(firstEnabledTabUrl("pricing", { ...ALL_OFF, orderRules: true })).toBe("/app/order-rules");
     expect(firstEnabledTabUrl("pricing", ALL_OFF)).toBeNull();
     expect(firstEnabledTabUrl("nope", ALL_ON)).toBeNull();
@@ -120,36 +143,40 @@ describe("firstEnabledTabUrl", () => {
 });
 
 describe("SECTION_GROUPS integrity (tab bar ↔ nav share one source)", () => {
-  it("every page is represented across the 5 tabbed groups + 2 standalone", () => {
-    const tabIds = Object.values(SECTION_GROUPS).flat().map((t) => t.id);
-    // 4 quotes + 2 forms + 5 pricing + 3 buyers + 6 settings = 20 tabs (ERP and
-    // Accounting are rows on the Integrations page).
-    // Applications is now the Pending view of Buyers (Phase 4); Analytics +
-    // Pricing plans are the 2 standalone parents (not tabs).
-    expect(tabIds.length).toBe(20);
-    expect(new Set(tabIds).size).toBe(20); // no dup ids
+  const pages = Object.values(SECTION_GROUPS).flat().flatMap(tabPages);
+  it("no page id twice", () => {
+    expect(new Set(pages.map((p) => p.id)).size).toBe(pages.length);
   });
 
-  it("GROUP_OF_TAB resolves every tab id back to its group", () => {
+  it("GROUP_OF_TAB resolves every page id back to its group", () => {
     for (const [group, tabs] of Object.entries(SECTION_GROUPS)) {
-      for (const t of tabs) expect(GROUP_OF_TAB[t.id]).toBe(group);
+      for (const p of tabs.flatMap(tabPages)) expect(GROUP_OF_TAB[p.id]).toBe(group);
+    }
+  });
+
+  it("every page URL has a route, so old and new links land somewhere", () => {
+    const routes = new Set(readdirSync(join(__dirname, "../routes")).map((f) => f.replace(/\.tsx?$/, "")));
+    for (const p of pages) {
+      const path = p.url.split("?")[0].replace(/^\//, "").replace(/\//g, ".");
+      expect(routes.has(path) || routes.has(`${path}._index`), `${p.url} has no route`).toBe(true);
     }
   });
 });
 
-describe("locked tabs (Phase 4: one card instead of upgrade-only tabs)", () => {
+describe("locked pages (one card instead of upgrade-only tabs)", () => {
   const all = ALL_ON;
   it("lists the features a plan doesn't include, with the plan that does", () => {
-    expect(lockedTabs("buyers", all, "free").map((t) => [t.id, t.planName])).toEqual([["reps", "Scale"], ["credit", "Growth"]]);
-    expect(lockedTabs("buyers", all, "growth").map((t) => t.id)).toEqual(["reps"]);
-    expect(lockedTabs("buyers", all, "scale")).toEqual([]);
+    expect(lockedTabs("buyers", all, "free").map((t) => [t.id, t.planName])).toEqual([["credit", "Growth"]]);
+    expect(lockedTabs("buyers", all, "growth")).toEqual([]);
+    expect(lockedTabs("settings", all, "growth").map((t) => t.id)).toEqual(["reps", "agency"]);
+    expect(lockedTabs("settings", all, "scale")).toEqual([]);
     expect(lockedTabs("pricing", all, "free").map((t) => t.id)).toEqual(["catalog-sharing", "price-rules"]);
     expect(lockedTabs("pricing", all, "starter").map((t) => t.id)).toEqual(["catalog-sharing"]);
   });
   it("leaves out features that aren't switched on in this app", () => {
-    expect(lockedTabs("buyers", { ...all, reps: false }, "free").map((t) => t.id)).toEqual(["credit"]);
+    expect(lockedTabs("settings", { ...all, reps: false }, "free").map((t) => t.id)).toEqual(["agency"]);
   });
-  it("every locked tab explains itself in one line", () => {
+  it("every locked page explains itself in one line", () => {
     for (const group of Object.keys(SECTION_GROUPS)) for (const t of lockedTabs(group, all, "free")) expect(t.pitch.length).toBeGreaterThan(10);
   });
 });

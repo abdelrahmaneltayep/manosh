@@ -28,10 +28,6 @@ import {
 } from "../services/settings.server";
 import prisma from "../db.server";
 import { syncShopPlan, managedPricingUrlFor } from "../services/billing.server";
-import { NO_PER_ORDER_FEES_COPY, PLAN_DISPLAY_NAME, selectedPlanHandle } from "../lib/billing-v3";
-import { getQuoteUsage } from "../services/plan-limits.server";
-import { listSeats, canAddSeat, addStaffSeat, removeSeat } from "../services/staff-seats.server";
-import { PLAN_LIMITS } from "../lib/billing";
 import { claudeAccess, CLAUDE_UPGRADE_COPY, type ClaudeAccess } from "../config/plans";
 import { UpgradeToClaude } from "../components/UpgradeToClaude";
 import { SectionTabs } from "../components/SectionTabs";
@@ -42,35 +38,20 @@ const SAVE_BAR_ID = "settings-general-save-bar";
 
 /**
  * Settings › General (App Home settings pattern): one section per group —
- * Quotes and reorders · Buyer sign-in and payment terms · Draft with Claude ·
- * Team · Plan — with a contextual save bar. What used to stack here moved to
+ * Quotes and reorders · Buyer sign-in and payment terms · Draft with Claude —
+ * with a contextual save bar. Team and Plan are their own Settings tabs
+ * (slice 11). What used to stack here moved to
  * where it's used (docs/ux-audit.md): onboarding banners → Home's setup guide,
  * the plan comparison → Pricing plans, the 34 email templates → Notifications.
  */
 
-// PLAN_LIMITS with Infinity → null for JSON serialisation (null = unlimited).
-const PLAN_LIMIT_DISPLAY = {
-  starter: {
-    quotes: Number.isFinite(PLAN_LIMITS.starter.activeQuoteCap) ? PLAN_LIMITS.starter.activeQuoteCap : null,
-    seats: PLAN_LIMITS.starter.seatCap,
-  },
-  growth: {
-    quotes: Number.isFinite(PLAN_LIMITS.growth.activeQuoteCap) ? PLAN_LIMITS.growth.activeQuoteCap : null,
-    seats: PLAN_LIMITS.growth.seatCap,
-  },
-};
-
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
 
-  const status = await syncShopPlan(request, session.shop, billing);
+  await syncShopPlan(request, session.shop, billing);
 
   const settings = await getShopSettings(session.shop);
-  const shopId = settings?.id ?? null;
 
-  const [quoteUsage, seatAllowance, seats] = shopId
-    ? await Promise.all([getQuoteUsage(shopId), canAddSeat(shopId), listSeats(shopId)])
-    : [null, null, []];
 
   const shopClaude = await prisma.shop.findUnique({
     where: { shopifyDomain: session.shop },
@@ -88,23 +69,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     defaultTermsDays: settings?.defaultTermsDays ?? 30,
     termDaysOptions: TERM_DAYS_OPTIONS,
     // null until the merchant has chosen a plan on Shopify's plan page.
-    planHandle: selectedPlanHandle(shopClaude?.plan ?? null, shopClaude?.legacyPlan ?? false),
-    paid: Boolean(status.plan),
-    limits: PLAN_LIMIT_DISPLAY,
-    quoteUsage,
-    seatUsage: seatAllowance
-      ? { used: seatAllowance.used, cap: seatAllowance.cap, allowed: seatAllowance.allowed }
-      : null,
-    seats: seats.map((s) => ({ id: s.id, email: s.email })),
   };
 };
 
 type ActionResult =
   | { ok: true; kind: "settings" }
   | { ok: true; kind: "billing"; message: string }
-  | { ok: true; kind: "seat"; message: string }
   | { ok: true; kind: "claude"; claudeEnabled: boolean; message: string }
-  | { ok: false; kind: "settings" | "billing" | "seat" | "claude"; error: string; upgrade?: boolean };
+  | { ok: false; kind: "settings" | "billing" | "claude"; error: string; upgrade?: boolean };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session, admin, redirect } = await authenticate.admin(request);
@@ -148,21 +120,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // the top level (it lives on admin.shopify.com, outside the app iframe).
     // The app handle comes from the Admin API, never a guess (review 1.2.2).
     return redirect(await managedPricingUrlFor(admin, session.shop), { target: "_top" });
-  }
-
-  if (intent === "seat-invite" || intent === "seat-remove") {
-    const settings = await getShopSettings(session.shop);
-    if (!settings) {
-      return { ok: false, kind: "seat", error: "Your store isn’t set up yet." } satisfies ActionResult;
-    }
-    if (intent === "seat-remove") {
-      await removeSeat(settings.id, String(form.get("seatId") ?? ""));
-      return { ok: true, kind: "seat", message: "Seat removed." } satisfies ActionResult;
-    }
-    const result = await addStaffSeat(settings.id, String(form.get("email") ?? ""));
-    return result.ok
-      ? ({ ok: true, kind: "seat", message: `Added ${result.seat.email} to your team.` } satisfies ActionResult)
-      : ({ ok: false, kind: "seat", error: result.error } satisfies ActionResult);
   }
 
   const parsed = validateSettings({
@@ -239,7 +196,6 @@ export default function Settings() {
   const [linkExpiry, setLinkExpiry] = useState(initial.linkExpiry);
   const [minMargin, setMinMargin] = useState(initial.minMargin);
   const [defaultTerms, setDefaultTerms] = useState(initial.defaultTerms);
-  const [seatEmail, setSeatEmail] = useState("");
 
   // Contextual save bar (BFS 4.1.5): every change shows Save / Discard, and the
   // merchant can't leave the page with unsaved edits without choosing one.
@@ -274,11 +230,7 @@ export default function Settings() {
   const settingsError =
     actionData && !actionData.ok && actionData.kind === "settings" ? actionData.error : null;
   const settingsSaved = actionData?.ok === true && actionData.kind === "settings" && !dirty;
-  const seatMessage = actionData?.ok === true && actionData.kind === "seat" ? actionData.message : null;
-  const seatError = actionData && !actionData.ok && actionData.kind === "seat" ? actionData.error : null;
 
-  const usage = data.quoteUsage;
-  const planName = data.planHandle ? PLAN_DISPLAY_NAME[data.planHandle] : null;
 
   return (
     <Page>
@@ -394,121 +346,6 @@ export default function Settings() {
           </BlockStack>
         </Card>
 
-        {/* Team seats */}
-        {data.seatUsage && (
-          <Card>
-            <BlockStack gap="300">
-              <InlineStack align="space-between" blockAlign="center">
-                <BlockStack gap="100">
-                  <Text as="h2" variant="headingMd">Team</Text>
-                  <Text as="p" tone="subdued" variant="bodySm">Staff who can manage quotes in Mannon.</Text>
-                </BlockStack>
-                <Badge tone={data.seatUsage.allowed ? undefined : "attention"}>
-                  {`${data.seatUsage.used} of ${data.seatUsage.cap} seats used`}
-                </Badge>
-              </InlineStack>
-
-              {seatError && <Banner tone="warning"><p>{seatError}</p></Banner>}
-              {seatMessage && <Banner tone="success"><p>{seatMessage}</p></Banner>}
-
-              {data.seats.length === 0 ? (
-                <Text as="p" tone="subdued" variant="bodyMd">
-                  No teammates yet. Add someone who helps manage quotes.
-                </Text>
-              ) : (
-                <BlockStack gap="0">
-                  {data.seats.map((seat, i) => (
-                    <div key={seat.id}>
-                      {i > 0 && <Divider />}
-                      <Box paddingBlock="200">
-                        <InlineStack align="space-between" blockAlign="center">
-                          <Text as="span" variant="bodyMd">{seat.email}</Text>
-                          <ConfirmAction
-                            label="Remove"
-                            variant="plain"
-                            title={`Remove ${seat.email}?`}
-                            message="They lose access to Mannon right away. You can add them again later."
-                            confirmLabel="Remove teammate"
-                            fields={{ intent: "seat-remove", seatId: seat.id }}
-                          />
-                        </InlineStack>
-                      </Box>
-                    </div>
-                  ))}
-                </BlockStack>
-              )}
-
-              {data.seatUsage.allowed ? (
-                <Form method="post">
-                  <input type="hidden" name="intent" value="seat-invite" />
-                  <InlineStack gap="200" blockAlign="end" wrap>
-                    <Box minWidth="18rem">
-                      <TextField
-                        label="Teammate’s email address"
-                        type="email"
-                        name="email"
-                        value={seatEmail}
-                        onChange={setSeatEmail}
-                        autoComplete="email"
-                        placeholder="teammate@yourstore.com"
-                      />
-                    </Box>
-                    <Button submit loading={submitting && navigation.formData?.get("intent") === "seat-invite"}>Add teammate</Button>
-                  </InlineStack>
-                </Form>
-              ) : (
-                <Banner tone="info" title="All seats are in use" action={{ content: "See plans", url: upgradeUrl("growth") }}>
-                  <p>
-                    Your plan includes {data.seatUsage.cap} seat{data.seatUsage.cap === 1 ? "" : "s"}. Growth includes up to{" "}
-                    {data.limits.growth.seats}.
-                  </p>
-                </Banner>
-              )}
-            </BlockStack>
-          </Card>
-        )}
-
-        {/* Plan — a summary; comparing plans lives on Pricing plans. */}
-        <Card>
-          <BlockStack gap="300">
-            <InlineStack align="space-between" blockAlign="center" gap="200">
-              <BlockStack gap="100">
-                <Text as="h2" variant="headingMd">Plan</Text>
-                <Text as="p" tone="subdued" variant="bodySm">{NO_PER_ORDER_FEES_COPY}</Text>
-              </BlockStack>
-              {/* No plan chosen in Shopify yet: Free limits apply, but the store isn't
-                  shown as subscribed to Free (App Store review 1.2.2). */}
-              {planName ? <Badge tone="success">{planName}</Badge> : <Badge tone="info">Free limits</Badge>}
-            </InlineStack>
-            {usage && (
-              <Text as="p" variant="bodyMd" fontWeight="semibold">
-                {`${planName ? `${planName} plan` : "Free limits"} · ${
-                  usage.cap === null ? `${usage.used} active quotes this month, no limit` : `${usage.used} of ${usage.cap} quotes this month`
-                }`}
-              </Text>
-            )}
-            {!planName && (
-              <Text as="p" variant="bodyMd">
-                You haven’t chosen a plan in Shopify yet, so Mannon works within the Free plan’s limits.
-              </Text>
-            )}
-            {usage && usage.cap !== null && usage.used >= usage.cap && (
-              <Text as="p" variant="bodyMd">
-                New requests still arrive. You can reply to them once you choose a plan with more quotes, or
-                when older quotes expire or are ordered.
-              </Text>
-            )}
-            <InlineStack gap="200" blockAlign="center">
-              <Button url="/app/plans">{planName ? "Compare plans" : "Choose a plan"}</Button>
-              {data.paid && (
-                <Form method="post">
-                  <input type="hidden" name="intent" value="billing-cancel" />
-                  <Button submit variant="plain">Change or cancel in Shopify</Button>
-                </Form>
-              )}
-            </InlineStack>
-          </BlockStack>
-        </Card>
         <LockedFeatures group="settings" />
       </BlockStack>
     </Page>

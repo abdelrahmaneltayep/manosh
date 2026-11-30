@@ -1,7 +1,8 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
 import prisma from "../db.server";
 import { shopPlanHandle } from "../lib/plan-features";
-import { Link, Outlet, useLoaderData, useRouteError } from "@remix-run/react";
+import { Link, Outlet, useLoaderData, useLocation, useNavigation, useRouteError } from "@remix-run/react";
+import { BlockStack, Card, Layout, SkeletonBodyText, SkeletonDisplayText, SkeletonPage } from "@shopify/polaris";
 import { boundary } from "@shopify/shopify-app-remix/server";
 import { AppProvider } from "@shopify/shopify-app-remix/react";
 import { NavMenu } from "@shopify/app-bridge-react";
@@ -48,6 +49,11 @@ export default function App() {
   // SectionTabs bar switches between the folded pages. Home stays as the required
   // App Bridge rel="home" row.
   const parents = visibleNavParents(nav);
+  // Slice 12: while another page's loader runs, show a skeleton of a page in
+  // place of the old one, so a slow load never looks like a frozen page.
+  const navigation = useNavigation();
+  const location = useLocation();
+  const switching = navigation.state === "loading" && navigation.location?.pathname !== location.pathname;
   return (
     <AppProvider isEmbeddedApp apiKey={apiKey}>
       <NavMenu>
@@ -60,8 +66,30 @@ export default function App() {
           </Link>
         ))}
       </NavMenu>
-      <Outlet />
+      {switching ? <PageSkeleton /> : <Outlet />}
     </AppProvider>
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <SkeletonPage primaryAction>
+      <Layout>
+        <Layout.Section>
+          <BlockStack gap="400">
+            <Card>
+              <BlockStack gap="300">
+                <SkeletonDisplayText size="small" />
+                <SkeletonBodyText lines={4} />
+              </BlockStack>
+            </Card>
+            <Card>
+              <SkeletonBodyText lines={6} />
+            </Card>
+          </BlockStack>
+        </Layout.Section>
+      </Layout>
+    </SkeletonPage>
   );
 }
 

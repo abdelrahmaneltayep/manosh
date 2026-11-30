@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
@@ -15,7 +16,6 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
   Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -123,13 +123,12 @@ export default function CatalogsIndex() {
             </BlockStack>
           </Box>
           {data.catalogs.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="No catalogs yet"
               action={atCap ? { content: "See Growth", url: upgradeUrl("growth") } : { content: "Create catalog", onAction: () => setCreateOpen(true) }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Every buyer sees all of your products until you create a catalog and assign it.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "catalog", plural: "catalogs" }}

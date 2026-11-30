@@ -1,6 +1,7 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { useActionData, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
 import {
   Page,
   Card,
@@ -13,9 +14,9 @@ import {
   Box,
   TextField,
   IndexTable,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import { SectionTabs } from "../components/SectionTabs";
 import { authenticate } from "../shopify.server";
 import { requireBilling } from "../services/billing.server";
@@ -80,11 +81,15 @@ export default function Payments() {
   const actionData = useActionData<typeof action>();
   const nav = useNavigation();
   const busy = nav.state === "submitting";
-  const [deposit, setDeposit] = useState(data.defaultDepositPct != null ? String(Math.round(data.defaultDepositPct * 100)) : "");
+  const savedDeposit = data.defaultDepositPct != null ? String(Math.round(data.defaultDepositPct * 100)) : "";
+  const [deposit, setDeposit] = useState(savedDeposit);
+  // Contextual save bar (slice 12): no Save button on the card.
+  const submit = useSubmit();
+  const saveDeposit = () => submit({ intent: "default-deposit", depositPct: deposit }, { method: "post" });
 
   if (!data.isGrowth) {
     return (
-      <Page>
+      <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
         <TitleBar title="Payments" />
         <SectionTabs active="payments" />
         <Banner tone="info" title="Deposits & payment plans — upgrade to Growth">
@@ -104,8 +109,9 @@ export default function Payments() {
   const firstRun = data.eligible.length === 0 && data.plans.length === 0 && !data.overdueOnly;
 
   return (
-    <Page>
+    <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
       <TitleBar title="Payments" />
+      <ContextualSaveBar id="payments-save-bar" dirty={deposit !== savedDeposit} saving={busy} onSave={saveDeposit} onDiscard={() => setDeposit(savedDeposit)} />
       <SectionTabs active="payments" />
       <BlockStack gap="500">
         {actionData?.ok === true && <Banner tone="success" title={actionData.message} />}
@@ -123,13 +129,12 @@ export default function Payments() {
             </BlockStack>
           </Box>
           {data.eligible.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="No orders waiting"
               action={{ content: "View quotes", url: "/app/quotes" }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>When a buyer accepts a quote, the order shows up here so you can set up a payment plan.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable resourceName={{ singular: "order", plural: "orders" }} itemCount={data.eligible.length} selectable={false} headings={[{ title: "Company" }, { title: "Total" }, { title: "Actions", hidden: true }]}>
               {data.eligible.map((o, i) => (
@@ -157,17 +162,16 @@ export default function Payments() {
             </InlineStack>
           </Box>
           {data.plans.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading={data.overdueOnly ? "Nothing overdue" : "No payment plans yet"}
               action={data.overdueOnly ? { content: "Show all plans", url: "/app/payments" } : undefined}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>
                 {data.overdueOnly
                   ? "Every installment is paid or not yet due."
                   : "Plans you set up on an order above are tracked here until they're paid in full."}
               </p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable resourceName={{ singular: "plan", plural: "plans" }} itemCount={data.plans.length} selectable={false} headings={[{ title: "Company" }, { title: "Type" }, { title: "Status" }, { title: "Remaining" }, { title: "Actions", hidden: true }]}>
               {data.plans.map((p, i) => (
@@ -195,15 +199,9 @@ export default function Payments() {
           }
           defaultOpen={firstRun}
         >
-          <Form method="post">
-            <input type="hidden" name="intent" value="default-deposit" />
-            <InlineStack gap="300" blockAlign="end" wrap>
-              <Box minWidth="200px">
-                <TextField label="Default deposit %" name="depositPct" type="number" value={deposit} onChange={setDeposit} min={0} max={100} suffix="%" autoComplete="off" helpText="Pre-fills the deposit when you set up a plan. Leave blank for none." />
-              </Box>
-              <Button submit loading={busy}>Save policy</Button>
-            </InlineStack>
-          </Form>
+          <Box maxWidth="16rem">
+            <TextField label="Default deposit %" name="depositPct" type="number" value={deposit} onChange={setDeposit} min={0} max={100} suffix="%" autoComplete="off" helpText="Pre-fills the deposit when you set up a plan. Leave blank for none." />
+          </Box>
         </DisclosureCard>
       </BlockStack>
     </Page>

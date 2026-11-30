@@ -37,4 +37,14 @@ describe("Settings › Integrations rows", () => {
   it("leaves out integrations switched off in this app", () => {
     expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true } }).map((r) => r.id)).toEqual(["email", "claude", "zapier"]);
   });
+
+  it("adds Payments and Agency rows when they're switched on (slice 11)", () => {
+    const rows = integrationRows({ ...base, flags: { ...base.flags, payments: true, agency: true } });
+    expect(rows.slice(-2).map((r) => [r.id, r.planLabel, r.status, r.action.url])).toEqual([
+      ["payments", "Growth", "Needs a plan", "/app/payments"],
+      ["agency", "Scale", "Needs a plan", "/app/agency"],
+    ]);
+    const scale = integrationRows({ ...base, plan: "scale", flags: { ...base.flags, payments: true, agency: true } });
+    expect(scale.slice(-2).map((r) => [r.status, r.action.content])).toEqual([["Available", "Set up"], ["Available", "Set up"]]);
+  });
 });

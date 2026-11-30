@@ -17,6 +17,7 @@ import {
   IndexTable,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import { SectionTabs } from "../components/SectionTabs";
 import { authenticate } from "../shopify.server";
 import { requireBilling } from "../services/billing.server";
@@ -153,15 +154,45 @@ export default function I18nSettings() {
   const nav = useNavigation();
   const busy = nav.state === "submitting";
 
-  const [defaultLocale, setDefaultLocale] = useState(data.settings.defaultLocale);
-  const [locs, setLocs] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l.code, data.settings.supportedLocales.includes(l.code)])),
-  );
-  const [currencies, setCurrencies] = useState(data.settings.supportedCurrencies.join(", "));
+  // Saved values; the save bar compares against these (slice 12: no Save buttons).
+  const saved = {
+    defaultLocale: data.settings.defaultLocale,
+    locs: Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l.code, data.settings.supportedLocales.includes(l.code)])) as Record<string, boolean>,
+    currencies: data.settings.supportedCurrencies.join(", "),
+    strings: JSON.stringify(data.settings.i18nStrings ?? {}, null, 2),
+  };
+  const [defaultLocale, setDefaultLocale] = useState(saved.defaultLocale);
+  const [locs, setLocs] = useState<Record<string, boolean>>(saved.locs);
+  const [currencies, setCurrencies] = useState(saved.currencies);
   const [base, setBase] = useState(data.storeCurrency);
   const [quote, setQuote] = useState("");
   const [rate, setRate] = useState("");
-  const [strings, setStrings] = useState(JSON.stringify(data.settings.i18nStrings ?? {}, null, 2));
+  const [strings, setStrings] = useState(saved.strings);
+
+  const settingsDirty =
+    defaultLocale !== saved.defaultLocale ||
+    currencies !== saved.currencies ||
+    SUPPORTED_LOCALES.some((l) => Boolean(locs[l.code]) !== Boolean(saved.locs[l.code]));
+  const stringsDirty = strings !== saved.strings;
+  const dirty = settingsDirty || stringsDirty;
+  const settingsSaver = useFetcher<typeof action>();
+  const stringsSaver = useFetcher<typeof action>();
+  const saving = settingsSaver.state !== "idle" || stringsSaver.state !== "idle";
+  const save = () => {
+    if (settingsDirty) {
+      const fd: Record<string, string> = { intent: "settings", defaultLocale, currencies };
+      for (const l of SUPPORTED_LOCALES) fd[`loc_${l.code}`] = l.code === "en" || locs[l.code] ? "on" : "";
+      settingsSaver.submit(fd, { method: "post" });
+    }
+    if (stringsDirty) stringsSaver.submit({ intent: "strings", strings }, { method: "post" });
+  };
+  const discard = () => {
+    setDefaultLocale(saved.defaultLocale);
+    setLocs(saved.locs);
+    setCurrencies(saved.currencies);
+    setStrings(saved.strings);
+  };
+  const saveResults = [settingsSaver.data, stringsSaver.data].filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   // Dual-mode: Claude drafts translations into the overrides JSON.
   const translateFetcher = useFetcher<typeof action>();
@@ -173,9 +204,13 @@ export default function I18nSettings() {
 
   return (
     <Page>
-      <TitleBar title="Languages" />
+      <TitleBar title="Languages & currencies" />
+      <ContextualSaveBar id="languages-save-bar" dirty={dirty} saving={saving} onSave={save} onDiscard={discard} />
       <SectionTabs active="languages" />
       <BlockStack gap="500">
+        {saveResults.map((r, i) =>
+          r.ok ? <Banner key={i} tone="success" title={"message" in r && r.message ? r.message : "Saved"} /> : <Banner key={i} tone="critical" title={r.error} />,
+        )}
         {actionData?.ok === true && <Banner tone="success" title={actionData.message} />}
         {actionData?.ok === false && <Banner tone="critical" title={actionData.error} />}
 
@@ -187,14 +222,9 @@ export default function I18nSettings() {
 
         {/* Locales + currencies */}
         <Card>
-          <Form method="post">
-            <input type="hidden" name="intent" value="settings" />
             <BlockStack gap="300">
               <Text as="h2" variant="headingMd">Languages & currencies</Text>
               <InlineStack gap="300" blockAlign="center" wrap>
-                {SUPPORTED_LOCALES.map((l) => (
-                  <input key={l.code} type="hidden" name={`loc_${l.code}`} value={locs[l.code] ? "on" : ""} />
-                ))}
                 {SUPPORTED_LOCALES.map((l) => (
                   <Checkbox key={l.code} label={`${localeName(l.code)}${l.dir === "rtl" ? " (RTL)" : ""}`} checked={l.code === "en" ? true : locs[l.code]} disabled={l.code === "en"} onChange={(v) => setLocs((p) => ({ ...p, [l.code]: v }))} />
                 ))}
@@ -203,10 +233,8 @@ export default function I18nSettings() {
               <InlineStack gap="300" blockAlign="end" wrap>
                 <Select label="Default language" name="defaultLocale" options={SUPPORTED_LOCALES.filter((l) => l.code === "en" || locs[l.code]).map((l) => ({ label: localeName(l.code), value: l.code }))} value={defaultLocale} onChange={setDefaultLocale} />
                 <Box minWidth="260px"><TextField label={`Extra currencies (besides ${data.storeCurrency})`} name="currencies" value={currencies} onChange={setCurrencies} autoComplete="off" placeholder="SAR, AED" helpText={data.currencyCap == null ? "Unlimited on Growth." : `Up to ${data.currencyCap} on your plan.`} /></Box>
-                <Button variant="primary" submit loading={busy}>Save</Button>
               </InlineStack>
             </BlockStack>
-          </Form>
         </Card>
 
         {/* FX rates — advanced; most stores use Shopify's live rates. */}
@@ -290,7 +318,7 @@ export default function I18nSettings() {
                             Claude drafted {translateDraft.covered}/{translateDraft.total} strings for {localeName(targetLocale)}
                           </Text>
                           <Text as="p" variant="bodySm" tone="subdued">
-                            Review the JSON below after applying, then save.
+                            Review the JSON below after applying, then Save in the bar at the top.
                           </Text>
                           <InlineStack gap="200">
                             <Button size="slim" variant="primary" onClick={() => translateDraft.stringsDraft && setStrings(translateDraft.stringsDraft)}>
@@ -309,13 +337,7 @@ export default function I18nSettings() {
                   <UpgradeToClaude access={data.access as ClaudeAccess} upgradeUrl={upgradeUrl("growth")} />
                 )}
 
-                <Form method="post">
-                  <input type="hidden" name="intent" value="strings" />
-                  <BlockStack gap="200">
-                    <TextField label="Overrides (JSON: { locale: { key: value } })" name="strings" value={strings} onChange={setStrings} multiline={4} autoComplete="off" />
-                    <InlineStack><Button submit loading={busy}>Save translations</Button></InlineStack>
-                  </BlockStack>
-                </Form>
+                <TextField label="Overrides (JSON: { locale: { key: value } })" name="strings" value={strings} onChange={setStrings} multiline={4} autoComplete="off" />
               </BlockStack>
             ) : (
               <Text as="p" tone="subdued" variant="bodySm">Editing custom portal strings per language is a Growth feature.</Text>

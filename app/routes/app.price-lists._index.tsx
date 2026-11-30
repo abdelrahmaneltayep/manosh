@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import { LockedFeatures } from "../components/LockedFeatures";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -15,7 +16,6 @@ import {
   Box,
   TextField,
   IndexTable,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -39,7 +39,7 @@ const IS_TEST = process.env.NODE_ENV !== "production";
 const ENABLED = () => process.env.MANNON_FF_PRICELISTS === "true";
 const NAME_FIELD_ID = "price-list-name";
 
-/** Move focus to the create form's first field (EmptyState action). */
+/** Move focus to the create form's first field (empty-state action). */
 function focusField(id: string) {
   const el = document.getElementById(id);
   el?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -139,20 +139,19 @@ export default function PriceLists() {
             </BlockStack>
           </Box>
           {firstRun ? (
-            <EmptyState
+            <EmptyList
               heading="No price lists yet"
               action={
                 data.allowance.allowed
                   ? { content: "Create price list", onAction: () => focusField(NAME_FIELD_ID) }
                   : { content: "Upgrade to Growth", url: upgradeUrl("growth") }
               }
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>
                 Buyers see your regular prices until you assign them a price list. Create one,
                 add prices, then assign it to a company.
               </p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "price list", plural: "price lists" }}

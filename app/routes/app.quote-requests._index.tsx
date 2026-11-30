@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import { filesForRequests } from "../services/quote-files.server";
 import { storefrontBlockLinks } from "../lib/theme-deep-links";
@@ -19,7 +20,6 @@ import {
   Checkbox,
   Divider,
   IndexTable,
-  EmptyState,
   Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -242,7 +242,7 @@ export default function QuoteRequests() {
   const SOURCE_LABEL: Record<string, string> = { PDP: "Product page", WIDGET: "Product page", CART: "Cart", FORM: "Quote form" };
 
   return (
-    <Page>
+    <Page backAction={{ content: "Quotes", url: "/app/quotes" }}>
       <TitleBar title="Requests" />
       <SectionTabs active="requests" />
       <BlockStack gap="400">
@@ -269,13 +269,12 @@ export default function QuoteRequests() {
             </BlockStack>
           </Box>
           {data.requests.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="No requests yet"
               action={{ content: "Add the button to your store", url: "?setup=1" }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Requests appear here when a visitor uses the Request a Quote button on your storefront. Add the button below to start.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable resourceName={{ singular: "request", plural: "requests" }} itemCount={data.requests.length} selectable={false} headings={[{ title: "From" }, { title: "Source" }, { title: "Items" }, { title: "Status" }, { title: "Actions" }]}>
               {data.requests.map((r, i) => (

@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation, useSearchParams } from "@remix-run/react";
@@ -15,7 +16,6 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { ConfirmAction } from "../components/ConfirmAction";
@@ -321,16 +321,15 @@ export default function Accounting() {
             </BlockStack>
           </Box>
           {data.logs.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="Nothing synced yet"
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>
                 {data.connections.length === 0
                   ? "Connect QuickBooks Online or Xero above. Invoices from net-terms orders will appear here as they sync."
                   : "When a net-terms order raises an invoice, it appears here as it syncs."}
               </p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "sync", plural: "syncs" }}

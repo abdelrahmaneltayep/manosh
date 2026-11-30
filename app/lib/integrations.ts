@@ -5,7 +5,7 @@ import type { PlanHandle } from "./billing-v3";
 
 export interface IntegrationInput {
   plan: PlanHandle;
-  flags: { erp: boolean; accounting: boolean; email: boolean };
+  flags: { erp: boolean; accounting: boolean; email: boolean; payments?: boolean; agency?: boolean };
   emailConnected: boolean;
   claudeEnabled: boolean;
   accounting: { provider: string; status: string } | null;
@@ -15,12 +15,12 @@ export interface IntegrationInput {
 }
 
 export interface IntegrationRow {
-  id: "email" | "claude" | "accounting" | "erp" | "zapier";
+  id: "email" | "claude" | "accounting" | "erp" | "zapier" | "payments" | "agency";
   name: string;
   what: string;
   /** "Every plan", or the plan that includes it. */
   planLabel: string;
-  status: "Connected" | "Not connected" | "On" | "Off" | "Paused" | "Needs a plan";
+  status: "Connected" | "Not connected" | "On" | "Off" | "Paused" | "Needs a plan" | "Available";
   tone: "success" | "attention" | "warning" | undefined;
   action: { content: string; url: string };
 }
@@ -87,6 +87,31 @@ export function integrationRows(i: IntegrationInput): IntegrationRow[] {
       status: paused ? "Paused" : !e.allowed ? "Needs a plan" : i.erp?.status === "CONNECTED" ? "Connected" : i.erp ? "Paused" : "Not connected",
       tone: paused ? "warning" : i.erp?.status === "CONNECTED" && e.allowed ? "success" : undefined,
       action: { content: i.erp ? "Manage" : e.allowed ? "Connect" : "Learn more", url: "/app/erp" },
+    });
+  }
+  // Slice 11: Payments and Agency moved out of the Settings tabs into rows here.
+  if (i.flags.payments) {
+    const p = gated("deposits", i.plan);
+    rows.push({
+      id: "payments",
+      name: "Payments",
+      what: "Deposits and pay-by-link on accepted quotes, collected through Shopify.",
+      planLabel: p.planLabel,
+      status: p.allowed ? "Available" : "Needs a plan",
+      tone: undefined,
+      action: { content: p.allowed ? "Set up" : "Learn more", url: "/app/payments" },
+    });
+  }
+  if (i.flags.agency) {
+    const a = gated("agency", i.plan);
+    rows.push({
+      id: "agency",
+      name: "Agency",
+      what: "Manage several stores under one white-labelled portal.",
+      planLabel: a.planLabel,
+      status: a.allowed ? "Available" : "Needs a plan",
+      tone: undefined,
+      action: { content: a.allowed ? "Set up" : "Learn more", url: "/app/agency" },
     });
   }
   return rows;

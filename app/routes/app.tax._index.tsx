@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
@@ -13,7 +14,6 @@ import {
   Box,
   TextField,
   IndexTable,
-  EmptyState,
   Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -258,9 +258,9 @@ export default function TaxSettings() {
             </BlockStack>
           </Box>
           {data.profiles.length === 0 ? (
-            <EmptyState heading="No tax profiles yet" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
+            <EmptyList heading="No tax profiles yet">
               <p>Buyers add their tax ID or exemption certificate from their portal. Each one lands here for you to review.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "profile", plural: "profiles" }}

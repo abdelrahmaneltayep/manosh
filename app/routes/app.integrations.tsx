@@ -28,7 +28,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     rows: integrationRows({
       plan: shopPlanHandle(shop),
-      flags: { erp: flags.erp, accounting: flags.accounting, email: EMAIL_ENABLED() },
+      flags: { erp: flags.erp, accounting: flags.accounting, email: EMAIL_ENABLED(), payments: flags.payments, agency: flags.agency },
       emailConnected: emailDeliveryEnabled(),
       claudeEnabled: shop?.claudeEnabled ?? true,
       accounting: accounting ? { provider: accounting.provider, status: accounting.status } : null,

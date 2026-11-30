@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
@@ -14,7 +15,6 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
   Link as PolarisLink,
   Divider,
 } from "@shopify/polaris";
@@ -165,7 +165,7 @@ export default function Agency() {
 
   if (data.locked) {
     return (
-      <Page>
+      <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
         <TitleBar title="Agency" />
         <SectionTabs active="agency" />
         <Banner tone="info" title="Manage & white-label multiple stores">
@@ -192,7 +192,7 @@ export default function Agency() {
   }
 
   return (
-    <Page>
+    <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
       <TitleBar title="Agency" />
       <SectionTabs active="agency" />
       <BlockStack gap="400">
@@ -232,9 +232,9 @@ export default function Agency() {
               <BlockStack gap="300">
                 <Text as="h2" variant="headingMd">Connected stores</Text>
                 {!data.rollup || data.rollup.stores.length === 0 ? (
-                  <EmptyState heading="No stores yet" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
+                  <EmptyList heading="No stores yet">
                     <p>Client stores show up here once their owner joins with an invite code. Create one below.</p>
-                  </EmptyState>
+                  </EmptyList>
                 ) : (
                   <IndexTable
                     resourceName={{ singular: "store", plural: "stores" }}

@@ -173,11 +173,6 @@ export default function QuoteFormBuilder() {
       backAction={{ content: "Quote forms", url: "/app/quote-forms" }}
       title={name || form.name}
       titleMetadata={<Badge tone={active ? "success" : undefined}>{active ? "Active" : "Draft"}</Badge>}
-      primaryAction={{
-        content: "Save",
-        loading: busy,
-        onAction: () => (document.getElementById("quote-form-builder") as HTMLFormElement | null)?.requestSubmit(),
-      }}
     >
       <TitleBar title={name || form.name} />
       <ContextualSaveBar
@@ -368,9 +363,6 @@ export default function QuoteFormBuilder() {
             </BlockStack>
           </DisclosureCard>
 
-          <InlineStack>
-            <Button submit variant="primary" disabled={busy} loading={busy}>Save form</Button>
-          </InlineStack>
         </BlockStack>
       </Form>
     </Page>

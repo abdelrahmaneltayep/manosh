@@ -1,10 +1,11 @@
+import { EmptyList } from "../components/EmptyList";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { QUOTE_FORM_TEMPLATES, templateById } from "../lib/quote-form-templates";
 import { redirect } from "@remix-run/node";
 import { useState } from "react";
 import { useActionData, useLoaderData, useNavigation, useSubmit, Link } from "@remix-run/react";
 import {
-  Page, Card, BlockStack, Text, Badge, Banner, Button, Box, TextField, Select, IndexTable, EmptyState, Modal, FormLayout,
+  Page, Card, BlockStack, Text, Badge, Banner, Button, Box, TextField, Select, IndexTable, Modal, FormLayout,
   ChoiceList,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -129,13 +130,12 @@ export default function QuoteForms() {
 
         <Card padding="0">
           {forms.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="Create your first quote form"
               action={{ content: "Create form", onAction: () => setCreateOpen(true) }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Choose the fields buyers fill in when they ask for a quote, and where the form shows: a product, collection, cart or its own page.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "form", plural: "forms" }}

@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useEffect, useState } from "react";
 import { LockedFeatures } from "../components/LockedFeatures";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -13,7 +14,6 @@ import {
   BlockStack,
   InlineStack,
   Select,
-  EmptyState,
   Tabs,
   Box,
 } from "@shopify/polaris";
@@ -369,9 +369,9 @@ export default function BuyersPage() {
                 </IndexTable>
               )
             ) : buyers.length === 0 ? (
-              <EmptyState heading="No buyers yet" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
+              <EmptyList heading="No buyers yet">
                 <p>Buyers appear here once they belong to a B2B company on your store. Then you can send each one a secure sign-in link.</p>
-              </EmptyState>
+              </EmptyList>
             ) : (
               <IndexTable
                 resourceName={{ singular: "buyer", plural: "buyers" }}

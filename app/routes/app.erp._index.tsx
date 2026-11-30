@@ -1,4 +1,6 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
 import {
@@ -16,7 +18,6 @@ import {
   Select,
   Checkbox,
   IndexTable,
-  EmptyState,
   Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -133,14 +134,43 @@ export default function Erp() {
   const [secret, setSecret] = useState("");
   const [sandbox, setSandbox] = useState(c?.sandbox ?? true);
   const [sourceOfTruth, setSourceOfTruth] = useState<string>(c?.sourceOfTruth ?? "SHOPIFY");
-  const [config, setConfig] = useState(c ? JSON.stringify(c.config, null, 2) : "{}");
+  const savedConn = {
+    kind: c?.kind ?? "WEBHOOK",
+    endpoint: c?.endpoint ?? "",
+    sandbox: c?.sandbox ?? true,
+    sourceOfTruth: c?.sourceOfTruth ?? "SHOPIFY",
+    config: c ? JSON.stringify(c.config, null, 2) : "{}",
+  };
+  const [config, setConfig] = useState(savedConn.config);
+  // Slice 12: the connection saves from the contextual save bar, like every settings form.
+  const connDirty =
+    kind !== savedConn.kind ||
+    endpoint !== savedConn.endpoint ||
+    secret !== "" ||
+    sandbox !== savedConn.sandbox ||
+    sourceOfTruth !== savedConn.sourceOfTruth ||
+    config !== savedConn.config;
+  const discardConn = () => {
+    setKind(savedConn.kind);
+    setEndpoint(savedConn.endpoint);
+    setSecret("");
+    setSandbox(savedConn.sandbox);
+    setSourceOfTruth(savedConn.sourceOfTruth);
+    setConfig(savedConn.config);
+  };
   const [stock, setStock] = useState("");
 
   if (!data.isGrowth) {
     return (
       <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
         <TitleBar title="ERP sync" />
-        
+      <ContextualSaveBar
+        id="erp-connection-save-bar"
+        dirty={connDirty}
+        saving={busyIntent === "save"}
+        onSave={() => (document.getElementById("erp-connection") as HTMLFormElement | null)?.requestSubmit()}
+        onDiscard={discardConn}
+      />  
         <Banner tone="info" title={`ERP & inventory sync — upgrade to ${minimumPlanName("erpSync")}`}>
           <p>
             Keep stock accurate and export orders to your ERP/WMS (webhook, SFTP,
@@ -192,17 +222,16 @@ export default function Erp() {
         </BlockStack>
       </Box>
       {data.logs.length === 0 ? (
-        <EmptyState
+        <EmptyList
           heading="Nothing synced yet"
           action={c ? { content: "Run export now", onAction: runExport, loading: busyIntent === "run-export" } : undefined}
-          image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
         >
           <p>
             {c
               ? "Orders queue for export once they're paid or approved. Run the queue now, or let the scheduler do it."
               : "Connect your ERP below. Stock updates and order exports will appear here."}
           </p>
-        </EmptyState>
+        </EmptyList>
       ) : (
         <IndexTable resourceName={{ singular: "sync", plural: "syncs" }} itemCount={data.logs.length} selectable={false} headings={[{ title: "Direction" }, { title: "Entity" }, { title: "Status" }, { title: "Detail" }, { title: "Actions", hidden: true }]}>
           {data.logs.map((l, i) => (
@@ -234,7 +263,7 @@ export default function Erp() {
   const connection = (
     <Card key="connection">
       <BlockStack gap="300">
-        <Form method="post">
+        <Form method="post" id="erp-connection">
           <input type="hidden" name="intent" value="save" />
           <BlockStack gap="300">
             <BlockStack gap="100">
@@ -260,9 +289,6 @@ export default function Erp() {
             </InlineGrid>
             <TextField label="Field mapping (JSON)" name="config" value={config} onChange={setConfig} multiline={3} autoComplete="off" helpText="Optional. Leave as {} to use the default mapping." />
             <Checkbox label="Sandbox (dry run) mode" name="sandbox" checked={sandbox} onChange={setSandbox} helpText="Exports are logged but not sent to your ERP." />
-            <InlineStack>
-              <Button variant="primary" submit loading={busyIntent === "save"}>Save connection</Button>
-            </InlineStack>
           </BlockStack>
         </Form>
         {/* Outside the Save form: a nested <form> is invalid HTML and broke Disconnect. */}
@@ -290,7 +316,13 @@ export default function Erp() {
       }
     >
       <TitleBar title="ERP sync" />
-      
+      <ContextualSaveBar
+        id="erp-connection-save-bar"
+        dirty={connDirty}
+        saving={busyIntent === "save"}
+        onSave={() => (document.getElementById("erp-connection") as HTMLFormElement | null)?.requestSubmit()}
+        onDiscard={discardConn}
+      />
       <BlockStack gap="500">
         {actionData?.ok === true && <Banner tone="success" title={actionData.message} />}
         {actionData?.ok === false && <Banner tone="critical" title={actionData.error} />}

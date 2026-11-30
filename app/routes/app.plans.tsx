@@ -17,6 +17,9 @@ import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { syncShopPlan, managedPricingUrlFor } from "../services/billing.server";
+import { getShopSettings } from "../services/settings.server";
+import { getQuoteUsage } from "../services/plan-limits.server";
+import { SectionTabs } from "../components/SectionTabs";
 import {
   PLAN_PRICING_V3,
   PLAN_DISPLAY_NAME,
@@ -51,7 +54,9 @@ const HIGHLIGHTS: Record<PlanHandle, string[]> = {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
-  await syncShopPlan(request, session.shop, billing);
+  const status = await syncShopPlan(request, session.shop, billing);
+  const settings = await getShopSettings(session.shop);
+  const usage = settings ? await getQuoteUsage(settings.id) : null;
 
   const shop = await prisma.shop.findUnique({
     where: { shopifyDomain: session.shop },
@@ -66,7 +71,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // so this page can say why the merchant is here and highlight the plan they need.
   const asked = (new URL(request.url).searchParams.get("upgrade") || "").toLowerCase();
   const needed = (LADDER as string[]).includes(asked) ? (asked as PlanHandle) : null;
-  return { current, needed: needed && (!current || planIndex(needed) > planIndex(current)) ? needed : null };
+  return {
+    current,
+    needed: needed && (!current || planIndex(needed) > planIndex(current)) ? needed : null,
+    usage,
+    paid: Boolean(status.plan),
+  };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -85,7 +95,7 @@ function dollars(cents: number): string {
 }
 
 export default function Plans() {
-  const { current, needed } = useLoaderData<typeof loader>();
+  const { current, needed, usage, paid } = useLoaderData<typeof loader>();
   // The one highlighted (primary) plan: the plan a feature asked for, else the
   // next plan up from the current one. A Scale merchant sees no primary button,
   // and neither does a merchant with no plan yet: that choice is theirs.
@@ -97,8 +107,36 @@ export default function Plans() {
 
   return (
     <Page>
-      <TitleBar title="Pricing plans" />
+      <TitleBar title="Plan" />
+      <SectionTabs active="plan" />
       <BlockStack gap="400">
+        {/* Where the store stands, in one line (slice 11). With no plan chosen in
+            Shopify yet, Free limits apply, but Free isn't shown as Current
+            (App Store review 1.2.2). */}
+        {usage && (
+          <Card>
+            <InlineStack align="space-between" blockAlign="center" gap="200">
+              <Text as="p" variant="bodyMd" fontWeight="semibold">
+                {`${current ? PLAN_DISPLAY_NAME[current] : "Free"} plan · ${
+                  usage.cap === null ? `${usage.used} active quotes this month, no limit` : `${usage.used} of ${usage.cap} quotes this month`
+                }`}
+              </Text>
+              {paid && (
+                <Form method="post">
+                  <Button submit variant="plain">Change or cancel in Shopify</Button>
+                </Form>
+              )}
+            </InlineStack>
+          </Card>
+        )}
+        {usage && usage.cap !== null && usage.used >= usage.cap && (
+          <Banner tone="info" title="You’ve used this month’s quotes">
+            <p>
+              New requests still arrive. You can reply to them once you choose a plan with more quotes, or
+              when older quotes expire or are ordered.
+            </p>
+          </Banner>
+        )}
         {needed && (
           <Banner tone="info" title={`That feature is on the ${PLAN_DISPLAY_NAME[needed]} plan`}>
             <p>

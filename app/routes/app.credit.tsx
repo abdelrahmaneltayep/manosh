@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import { getCreditSummary } from "../services/invoice.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
@@ -17,7 +18,6 @@ import {
   Select,
   TextField,
   IndexTable,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -447,12 +447,11 @@ export default function Credit() {
             </BlockStack>
           </Box>
           {data.invoices.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="No invoices yet"
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>When a buyer places an order on net terms, its invoice and due date show up here.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "invoice", plural: "invoices" }}

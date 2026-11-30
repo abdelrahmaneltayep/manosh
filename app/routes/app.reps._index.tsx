@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
@@ -15,7 +16,6 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
   Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -254,13 +254,12 @@ export default function Reps() {
             </BlockStack>
           </Box>
           {data.reps.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading="No reps yet"
               action={{ content: "Invite a rep", onAction: focusInvite }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Invite a rep to give them a sign-in that shows only the accounts you assign.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "rep", plural: "reps" }}

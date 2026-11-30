@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useEffect, useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
@@ -15,7 +16,6 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
   Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
@@ -181,13 +181,12 @@ export default function OrderRules() {
             </BlockStack>
           </Box>
           {firstRun ? (
-            <EmptyState
+            <EmptyList
               heading="No order rules yet"
               action={{ content: "Add a rule", onAction: () => setCreateOpen(true) }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Buyers can order any quantity at any value until you add a rule. Set a minimum quantity, a pack size, or an order-value minimum so invalid orders can’t slip through.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "rule", plural: "rules" }}

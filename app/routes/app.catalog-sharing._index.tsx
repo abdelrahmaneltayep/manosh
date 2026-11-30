@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { EmptyList } from "../components/EmptyList";
+import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
 import {
@@ -14,10 +15,9 @@ import {
   TextField,
   Select,
   IndexTable,
-  EmptyState,
   Link as PolarisLink,
 } from "@shopify/polaris";
-import { TitleBar } from "@shopify/app-bridge-react";
+import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
 import { DisclosureCard } from "../components/DisclosureCard";
 import { ConfirmAction } from "../components/ConfirmAction";
@@ -173,7 +173,7 @@ const VIS_OPTIONS = [
 const visOptions = (discovery: boolean) => (discovery ? VIS_OPTIONS : VIS_OPTIONS.filter((o) => o.value !== "LISTED"));
 const CATALOG_FIELD_ID = "public-catalog-source";
 
-/** Move focus to the create form's first field (EmptyState action). */
+/** Move focus to the create form's first field (empty-state action). */
 function focusField(id: string) {
   const el = document.getElementById(id);
   el?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -299,20 +299,19 @@ export default function CatalogSharing() {
           <BlockStack gap="300">
             <Text as="h2" variant="headingMd">Your public catalogs</Text>
             {firstRun ? (
-              <EmptyState
+              <EmptyList
                 heading="No public catalogs yet"
                 action={
                   data.catalogs.length === 0
                     ? { content: "Create a catalog", url: "/app/catalogs" }
                     : { content: "Publish a catalog", onAction: () => focusField(CATALOG_FIELD_ID) }
                 }
-                image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
               >
                 <p>
                   New buyers can’t find your wholesale range until you publish a catalog as a shareable page.
                   {data.catalogs.length === 0 ? " Start by creating a catalog to publish." : ""}
                 </p>
-              </EmptyState>
+              </EmptyList>
             ) : (
               <BlockStack gap="400">
                 {data.publicCatalogs.map((pc) => (
@@ -424,6 +423,14 @@ type PublicCatalogItem = Awaited<ReturnType<typeof loader>>["publicCatalogs"][nu
 function PublicCatalogCard({ pc, publicUrl, busy, discovery }: { pc: PublicCatalogItem; publicUrl: string; busy: boolean; discovery: boolean }) {
   const [showPrices, setShowPrices] = useState(pc.showPrices);
   const [visibility, setVisibility] = useState(!discovery && pc.visibility === "LISTED" ? "LINK" : pc.visibility);
+  // Each choice saves as it's made (slice 12: no Save button per card), with a toast.
+  const saver = useFetcher<{ ok: boolean; message?: string; error?: string }>();
+  const shopify = useAppBridge();
+  useEffect(() => {
+    if (saver.state === "idle" && saver.data) shopify.toast.show(saver.data.ok ? "Saved" : saver.data.error ?? "Couldn’t save", { isError: !saver.data.ok });
+  }, [saver.state, saver.data, shopify]);
+  const save = (next: { showPrices: string; visibility: string }) =>
+    saver.submit({ intent: "update", id: pc.id, ...next }, { method: "post" });
   return (
     <Box padding="300" borderColor="border" borderWidth="025" borderRadius="200">
       <BlockStack gap="200">
@@ -444,19 +451,32 @@ function PublicCatalogCard({ pc, publicUrl, busy, discovery }: { pc: PublicCatal
           <Text as="p" tone="subdued" variant="bodySm">Draft. Nobody can see this page until you publish it.</Text>
         )}
 
-        <Form method="post">
-          <input type="hidden" name="intent" value="update" />
-          <input type="hidden" name="id" value={pc.id} />
-          <InlineStack gap="300" blockAlign="end" wrap>
-            <Box minWidth="18rem">
-              <Select label="Prices" name="showPrices" options={PRICE_OPTIONS} value={showPrices} onChange={(v) => setShowPrices(v as typeof showPrices)} />
-            </Box>
-            <Box minWidth="16rem">
-              <Select label="Visibility" name="visibility" options={visOptions(discovery)} value={visibility} onChange={(v) => setVisibility(v as typeof visibility)} />
-            </Box>
-            <Button submit disabled={busy} accessibilityLabel={`Save settings for ${pc.title}`}>Save settings</Button>
-          </InlineStack>
-        </Form>
+        <InlineStack gap="300" blockAlign="end" wrap>
+          <Box minWidth="18rem">
+            <Select
+              label="Prices"
+              options={PRICE_OPTIONS}
+              value={showPrices}
+              disabled={busy || saver.state !== "idle"}
+              onChange={(v) => {
+                setShowPrices(v as typeof showPrices);
+                save({ showPrices: v, visibility });
+              }}
+            />
+          </Box>
+          <Box minWidth="16rem">
+            <Select
+              label="Visibility"
+              options={visOptions(discovery)}
+              value={visibility}
+              disabled={busy || saver.state !== "idle"}
+              onChange={(v) => {
+                setVisibility(v as typeof visibility);
+                save({ showPrices, visibility: v });
+              }}
+            />
+          </Box>
+        </InlineStack>
 
         <InlineStack gap="200">
           {pc.status === "LIVE" ? (

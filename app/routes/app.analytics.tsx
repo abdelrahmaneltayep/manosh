@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { Link, useFetcher, useLoaderData } from "@remix-run/react";
 import {
@@ -13,7 +14,6 @@ import {
   Box,
   Divider,
   ButtonGroup,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
@@ -239,12 +239,12 @@ export default function Analytics() {
         <BlockStack gap="400">
         <Basics basics={data.basics} />
         <Card>
-          <EmptyState heading="Come back after a few quotes" image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png">
+          <EmptyList heading="Come back after a few quotes">
             <p>
               Once you’ve sent at least {data.minQuotes} quotes, this dashboard shows
               your win rate, average discount, time-to-close, and pipeline.
             </p>
-          </EmptyState>
+          </EmptyList>
         </Card>
         </BlockStack>
       </Page>

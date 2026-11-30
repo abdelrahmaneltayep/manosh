@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { LockedFeatures } from "../components/LockedFeatures";
 import { useEffect, useState } from "react";
@@ -14,7 +15,6 @@ import {
   Tabs,
   Text,
   TextField,
-  EmptyState,
   Pagination,
   Button,
   Link as PolarisLink,
@@ -58,6 +58,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const offersUnlocked = flags.offers && shop != null && featureAvailable("makeAnOffer", shopPlanHandle(shop));
   const offers = offersUnlocked ? await listOffers(session.shop) : [];
   const allowance = shop ? await canCreateQuote(shop.id) : null;
+  // Storefront requests that couldn't become quotes on their own (new email,
+  // item no longer in the catalog) wait on the Requests page (slice 11).
+  const openRequests = flags.quoteRequests && shop ? await prisma.quoteRequest.count({ where: { shopId: shop.id, status: "NEW" } }) : 0;
   const usage =
     allowance && Number.isFinite(allowance.cap)
       ? { used: allowance.used, cap: allowance.cap }
@@ -75,6 +78,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     offers,
     // Bulk reminders need follow-ups on and an email sender connected.
     bulkRemind: flags.followups && emailDeliveryEnabled(),
+    requestsOn: flags.quoteRequests,
+    openRequests,
   };
 };
 
@@ -111,7 +116,7 @@ const OFFER_TONE: Record<OfferStatus, "success" | "attention" | "info" | undefin
 const titleCase = (x: string) => x.charAt(0) + x.slice(1).toLowerCase();
 
 export default function QuotesInbox() {
-  const { quotes, usage, quoteOpsEnabled, views, offersUnlocked, offers, bulkRemind } = useLoaderData<typeof loader>();
+  const { quotes, usage, quoteOpsEnabled, views, offersUnlocked, offers, bulkRemind, requestsOn, openRequests } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -218,6 +223,7 @@ export default function QuotesInbox() {
     <Page
       fullWidth={false}
       primaryAction={quoteOpsEnabled ? { content: "Import quotes", url: "/app/quotes/import" } : undefined}
+      secondaryActions={requestsOn ? [{ content: openRequests > 0 ? `Storefront requests (${openRequests})` : "Storefront requests", url: "/app/quote-requests" }] : undefined}
     >
       <TitleBar title="Quotes" />
       <SectionTabs active={sectionTabFor(view.id)} />
@@ -260,16 +266,15 @@ export default function QuotesInbox() {
         )}
         <Card padding="0">
           {quotes.length === 0 && offers.length === 0 && !isOffers ? (
-            <EmptyState
+            <EmptyList
               heading="No quotes yet"
               action={{ content: "Invite buyers", url: "/app/buyers" }}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>
                 When a buyer asks for a quote it lands here. Send your buyers a secure sign-in
                 link to get started.
               </p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <>
               <Tabs tabs={tabs} selected={available.findIndex((v) => v.id === view.id)} onSelect={(i) => go({ view: available[i].id, page: 1 })} />

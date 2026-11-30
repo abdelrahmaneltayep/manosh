@@ -1,10 +1,11 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import { storefrontBlockLinks } from "../lib/theme-deep-links";
 import { StorefrontSetupCard } from "../components/StorefrontSetupCard";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { useActionData, useLoaderData, useNavigation, useSearchParams } from "@remix-run/react";
 import {
-  Page, Card, BlockStack, InlineStack, Text, Badge, Banner, Box, Select, TextField, IndexTable, EmptyState, FormLayout,
+  Page, Card, BlockStack, InlineStack, Text, Badge, Banner, Box, Select, TextField, IndexTable, FormLayout,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -124,13 +125,12 @@ export default function PriceRules() {
             </BlockStack>
           </Box>
           {firstRun ? (
-            <EmptyState
+            <EmptyList
               heading="No price rules yet"
               action={rulesAllowed ? { content: "Create rule", url: "/app/price-rules/new" } : undefined}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>Every visitor sees your prices until you add a rule. Start with logged-out visitors to keep wholesale prices private.</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "rule", plural: "rules" }}

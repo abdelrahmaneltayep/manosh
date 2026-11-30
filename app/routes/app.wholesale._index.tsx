@@ -1,3 +1,4 @@
+import { EmptyList } from "../components/EmptyList";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
@@ -16,7 +17,6 @@ import {
   Select,
   Divider,
   IndexTable,
-  EmptyState,
 } from "@shopify/polaris";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
 import { ConfirmAction } from "../components/ConfirmAction";
@@ -364,13 +364,12 @@ export default function WholesaleQueue() {
             </BlockStack>
           </Box>
           {data.applications.length === 0 ? (
-            <EmptyState
+            <EmptyList
               heading={emptyState.heading}
               action={emptyState.action}
-              image="https://cdn.shopify.com/s/files/1/0262/4071/2726/files/emptystate-files.png"
             >
               <p>{emptyState.body}</p>
-            </EmptyState>
+            </EmptyList>
           ) : (
             <IndexTable
               resourceName={{ singular: "application", plural: "applications" }}
