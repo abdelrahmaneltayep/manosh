@@ -7,6 +7,7 @@ import {
   Card,
   IndexTable,
   Badge,
+  InlineStack,
   Banner,
   BlockStack,
   Box,
@@ -204,7 +205,10 @@ export default function QuotesInbox() {
         <IndexTable.Cell>{formatDate(quote.createdAt)}</IndexTable.Cell>
         <IndexTable.Cell>{formatDate(quote.expiresAt)}</IndexTable.Cell>
         <IndexTable.Cell>
-          <Badge tone={badge.tone}>{badge.label}</Badge>
+          <InlineStack gap="100" wrap={false}>
+            <Badge tone={badge.tone}>{badge.label}</Badge>
+            {quote.discountToApprove && <Badge tone="warning">Discount to approve</Badge>}
+          </InlineStack>
         </IndexTable.Cell>
       </IndexTable.Row>
     );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
-import { Form, Link, useLoaderData, useNavigation, useSearchParams } from "@remix-run/react";
+import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from "@remix-run/react";
 import { requireRepId } from "../services/rep-session.server";
 import { getRep, getRepCompany, recordOnBehalf, REP_PORTAL_ENABLED } from "../services/rep.server";
 import { getVisibleCatalog } from "../services/catalogs.server";
@@ -10,6 +10,8 @@ import { resolvePrice } from "../lib/price-resolver";
 import { parseQuoteSelections, submitBuyerQuote } from "../services/portal-quote.server";
 import { impersonationBannerText } from "../lib/rep";
 import { emailDeliveryEnabled } from "../services/mailer.server";
+import { cleanPercent, parseRepDiscount, repDiscountHelp, repDiscountLabel, type RepDiscountState } from "../lib/rep-discount";
+import { applyRepDiscount } from "../services/rep-discount.server";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   if (!REP_PORTAL_ENABLED()) throw new Response("Not found", { status: 404 });
@@ -43,10 +45,18 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     }
   }
 
+  const rep = await getRep(repId);
   return {
     company: { id: company.id, name: company.name },
     buyers: company.buyers,
-    quotes: company.quotes,
+    quotes: company.quotes.map((q) => ({
+      id: q.id,
+      status: q.status,
+      placedByRepId: q.placedByRepId,
+      // Only the rep who asked sees their discount's state.
+      discount: q.placedByRepId === repId ? repDiscountLabel(q.repDiscountState as RepDiscountState | null, q.repDiscountPct?.toString()) : null,
+    })),
+    discountHelp: repDiscountHelp(cleanPercent(rep?.maxDiscountPct.toString() ?? "0")),
     acting: actingBuyer ? { id: actingBuyer.id, label: actingBuyer.name ?? actingBuyer.email } : null,
     banner: actingBuyer ? impersonationBannerText(actingBuyer.name ?? actingBuyer.email, company.name) : null,
     items,
@@ -73,6 +83,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 
   const selections = parseQuoteSelections(form);
   if (selections.length === 0) return { error: "Add at least one item." };
+  const discount = parseRepDiscount(form.get("discountPct"));
+  if (!discount.ok) return { error: discount.error };
 
   let catalog;
   try {
@@ -85,6 +97,11 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
   // remains the buyer's. Buyer limits (F9 MOQ, F5 approvals) still apply.
   const result = await submitBuyerQuote({ id: buyer.id, companyId }, selections, catalog, { placedByRepId: repId });
   if (!result.ok) return { error: result.error };
+
+  // The rep's discount: on the quote within their cap, else held for the owner.
+  if (discount.pct) {
+    await applyRepDiscount({ shopId: company.shopId, quoteId: result.quote.id, repId, pct: discount.pct });
+  }
 
   await recordOnBehalf({
     shopId: company.shopId,
@@ -100,6 +117,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 
 export default function RepCompany() {
   const data = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>();
   const nav = useNavigation();
   const submitting = nav.state === "submitting";
   const [, setSearchParams] = useSearchParams();
@@ -158,7 +176,7 @@ export default function RepCompany() {
                 <li key={q.id} className="catalog-row">
                   <div className="catalog-info">
                     <Link to={`/portal/quotes/${q.id}`} className="catalog-title">Quote {q.id.slice(-6)}</Link>
-                    <span className="muted"> · {q.status}{q.placedByRepId ? " · via rep" : ""}</span>
+                    <span className="muted"> · {q.status}{q.placedByRepId ? " · via rep" : ""}{q.discount ? ` · ${q.discount}` : ""}</span>
                   </div>
                 </li>
               ))}
@@ -169,6 +187,7 @@ export default function RepCompany() {
         <p className="error">We couldn’t load the catalog. Please refresh.</p>
       ) : (
         <Form method="post">
+          {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
           <input type="hidden" name="buyerId" value={data.acting.id} />
           <ul className="catalog-list">
             {data.items.map((it) => (
@@ -194,6 +213,13 @@ export default function RepCompany() {
             ))}
           </ul>
           {data.items.length === 0 && <p className="muted">This buyer has no visible products.</p>}
+          {data.items.length > 0 && (
+            <div className="field" style={{ margin: "1rem 0" }}>
+              <label htmlFor="rep-discount">Discount for this order (%), optional</label>
+              <input id="rep-discount" name="discountPct" type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-describedby="rep-discount-help" style={{ maxWidth: "8rem" }} />
+              <p id="rep-discount-help" className="muted" style={{ margin: "0.25rem 0 0" }}>{data.discountHelp}</p>
+            </div>
+          )}
           <button type="submit" className="portal-button" disabled={submitting || data.items.length === 0}>
             {submitting ? "Placing…" : "Place order on behalf"}
           </button>

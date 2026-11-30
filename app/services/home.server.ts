@@ -2,6 +2,7 @@ import prisma from "../db.server";
 import { EXPIRING_SOON_DAYS } from "../lib/dashboard";
 import { appendEvent } from "./events.server";
 import { NOT_DEMO_QUOTE } from "./quote-inbox.server";
+import { pendingRepDiscountCount } from "./rep-discount.server";
 import type { AttentionCounts, SetupState } from "../lib/home";
 
 /**
@@ -10,7 +11,7 @@ import type { AttentionCounts, SetupState } from "../lib/home";
  */
 export async function getAttentionCounts(shopId: string, now = new Date()): Promise<AttentionCounts> {
   const soon = new Date(now.getTime() + EXPIRING_SOON_DAYS * 24 * 60 * 60 * 1000);
-  const [requests, quotesToPrice, expiringSoon, offers, applications, accessRequests, overdueInvoices, taxToVerify] =
+  const [requests, quotesToPrice, expiringSoon, offers, applications, accessRequests, overdueInvoices, taxToVerify, repDiscounts] =
     await Promise.all([
       prisma.quoteRequest.count({ where: { shopId, status: "NEW" } }),
       prisma.quote.count({ where: { company: { shopId }, status: "SUBMITTED", ...NOT_DEMO_QUOTE } }),
@@ -24,8 +25,9 @@ export async function getAttentionCounts(shopId: string, now = new Date()): Prom
         where: { company: { shopId }, OR: [{ status: "OVERDUE" }, { status: "OPEN", dueDate: { lt: now } }] },
       }),
       prisma.taxProfile.count({ where: { company: { shopId }, status: "UNVERIFIED", certificateName: { not: null } } }),
+      pendingRepDiscountCount(shopId),
     ]);
-  return { requests, quotesToPrice, expiringSoon, offers, applications, accessRequests, overdueInvoices, taxToVerify };
+  return { requests, quotesToPrice, expiringSoon, offers, applications, accessRequests, overdueInvoices, taxToVerify, repDiscounts };
 }
 
 type Progress = Omit<SetupState,

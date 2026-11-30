@@ -37,7 +37,23 @@ const EVENT_TEXT: Record<string, string> = {
   PAYMENT_PLAN_CREATED: "Payment plan set up",
   PAYLINK_PAID: "Payment received",
   FOLLOWUP_SENT: "Follow-up sent",
+  REP_DISCOUNT_REQUESTED: "Rep asked for a discount",
+  REP_DISCOUNT_DECIDED: "Rep discount decided",
 };
+
+/** Rep discount events read better with their numbers (ids-and-numbers payloads). */
+function repDiscountText(type: string, payload: unknown): string | null {
+  const p = (payload ?? {}) as { pct?: unknown; state?: unknown; requested?: unknown; applied?: unknown };
+  if (type === "REP_DISCOUNT_REQUESTED" && typeof p.pct === "string") {
+    return p.state === "PENDING" ? `Rep asked for a ${p.pct}% discount, above their limit` : `Rep added a ${p.pct}% discount, within their limit`;
+  }
+  if (type === "REP_DISCOUNT_DECIDED" && typeof p.requested === "string") {
+    if (p.state === "APPROVED") return `Rep’s ${p.requested}% discount approved`;
+    if (p.state === "CAPPED" && typeof p.applied === "string") return `Rep’s ${p.requested}% discount cut to ${p.applied}%`;
+    return `Rep’s ${p.requested}% discount removed`;
+  }
+  return null;
+}
 
 const EMAIL_TEXT: Record<string, string> = {
   quote_sent: "Quote email",
@@ -54,7 +70,7 @@ export function buildTimeline(events: TimelineSourceEvent[], emails: TimelineSou
     if (!text) continue;
     // A quote that came from the storefront says so.
     const fromRequest = e.type === "QUOTE_SUBMITTED" && (e.payload as { requestId?: string } | null)?.requestId;
-    rows.push({ at: iso(e.createdAt), text: fromRequest ? "Quote requested from your store" : text });
+    rows.push({ at: iso(e.createdAt), text: fromRequest ? "Quote requested from your store" : repDiscountText(e.type, e.payload) ?? text });
   }
   for (const m of emails) {
     if (m.status === "SKIPPED") continue;

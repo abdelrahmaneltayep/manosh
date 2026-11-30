@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { attentionItems, guideSteps, setupSteps, setupProgress, storefrontStatus, SETUP_GUIDE_MAX, type AttentionCounts, type SetupState } from "./home";
 
-const ZERO: AttentionCounts = { requests: 0, quotesToPrice: 0, expiringSoon: 0, offers: 0, applications: 0, accessRequests: 0, overdueInvoices: 0, taxToVerify: 0 };
+const ZERO: AttentionCounts = { requests: 0, quotesToPrice: 0, expiringSoon: 0, offers: 0, applications: 0, accessRequests: 0, overdueInvoices: 0, taxToVerify: 0, repDiscounts: 0 };
 const FLAGS_ON = { quoteRequests: true, offers: true, wholesale: true, catalogSharing: true, credit: true, tax: true };
 const FLAGS_OFF = { quoteRequests: false, offers: false, wholesale: false, catalogSharing: false, credit: false, tax: false };
 

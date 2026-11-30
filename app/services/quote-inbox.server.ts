@@ -32,6 +32,8 @@ export interface InboxRow {
   total: { amount: string; currencyCode: string } | null;
   /** How the quote started: a storefront request, the buyer portal, a rep… */
   source: string;
+  /** A rep asked for a discount above their limit; the owner decides before sending. */
+  discountToApprove: boolean;
 }
 
 /** Quotes from demo-store visitors (buyer@demo.mannon.invalid) never appear in a real list. */
@@ -46,6 +48,7 @@ export type QuoteDetail = Quote & {
   lines: QuoteLine[];
   buyer: Buyer;
   company: Company;
+  placedByRep: { name: string | null; email: string; maxDiscountPct: { toString(): string } } | null;
 };
 
 /**
@@ -78,6 +81,7 @@ export async function listQuotesForShop(shopDomain: string): Promise<InboxRow[]>
     poReference: quote.poReference,
     total: snapshotTotal(quote.totalsSnapshot),
     source: quote.source,
+    discountToApprove: quote.repDiscountState === "PENDING" && quote.status === "SUBMITTED",
   }));
 }
 
@@ -105,7 +109,7 @@ export async function getQuoteDetailForShop(
   await applyAutoExpiry(quoteId);
   return prisma.quote.findUnique({
     where: { id: quoteId },
-    include: { lines: true, buyer: true, company: true },
+    include: { lines: true, buyer: true, company: true, placedByRep: { select: { name: true, email: true, maxDiscountPct: true } } },
   });
 }
 

@@ -8,6 +8,7 @@ import { hashToken, generateMagicToken } from "./magic-link.server";
 import { resolveTemplate, renderTemplate, sendEmail } from "./mailer.server";
 import { getPlanLimits, evaluateRepSeatAllowance, repPortalAllowed } from "../lib/billing";
 import { buildRepLeaderboard, type LeaderboardRow } from "../lib/rep";
+import { cleanPercent } from "../lib/rep-discount";
 
 /**
  * F12 — Sales-Rep Portal service. Reps authenticate via the same passwordless
@@ -41,6 +42,8 @@ export interface RepRow {
   name: string | null;
   status: string;
   assignmentCount: number;
+  /** Phase 5: the order discount the rep may give without approval, as typed ("10", "7.5"). */
+  maxDiscountPct: string;
 }
 
 export async function listReps(shopDomain: string): Promise<RepRow[]> {
@@ -51,7 +54,14 @@ export async function listReps(shopDomain: string): Promise<RepRow[]> {
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { assignments: true } } },
   });
-  return reps.map((r) => ({ id: r.id, email: r.email, name: r.name, status: r.status, assignmentCount: r._count.assignments }));
+  return reps.map((r) => ({
+    id: r.id,
+    email: r.email,
+    name: r.name,
+    status: r.status,
+    assignmentCount: r._count.assignments,
+    maxDiscountPct: cleanPercent(r.maxDiscountPct.toString()),
+  }));
 }
 
 export async function countReps(shopId: string): Promise<number> {
@@ -258,7 +268,7 @@ export async function getRepCompany(repId: string, companyId: string) {
       shop: { select: { shopifyDomain: true } },
       buyers: { where: { status: "ACTIVE" }, select: { id: true, email: true, name: true }, orderBy: { createdAt: "asc" } },
       quotes: {
-        select: { id: true, status: true, createdAt: true, placedByRepId: true },
+        select: { id: true, status: true, createdAt: true, placedByRepId: true, repDiscountPct: true, repDiscountState: true },
         orderBy: { createdAt: "desc" },
         take: 10,
       },

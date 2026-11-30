@@ -75,6 +75,8 @@ import { buildTimeline } from "../lib/quote-timeline";
 import { filesForQuote } from "../services/quote-files.server";
 import { parseAdjustments, readAdjustments, sendBlockedReason, sendLabel, type QuoteAdjustments } from "../lib/quote-adjustments";
 import { QUOTE_OPS_ENABLED } from "../lib/quote-ops";
+import { cleanPercent, type RepDiscountDecision } from "../lib/rep-discount";
+import { decideRepDiscount } from "../services/rep-discount.server";
 import {
   generateSuggestionForLine,
   generateSuggestionsForQuote,
@@ -160,7 +162,16 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     draftOrderUnavailable,
     // Buyers can't make their own offer on a quote yet, so the reply is "Send quote".
     sendLabel: sendLabel({ buyerOffered: false }),
-    sendBlocked: sendBlockedReason({ status: quote.status, expiresAt: quote.expiresAt }),
+    sendBlocked: sendBlockedReason({ status: quote.status, expiresAt: quote.expiresAt, repDiscountState: quote.repDiscountState }),
+    // A rep's discount above their cap waits for the owner (Phase 5).
+    repDiscount:
+      quote.repDiscountState === "PENDING" && quote.repDiscountPct && quote.status === "SUBMITTED"
+        ? {
+            rep: quote.placedByRep?.name ?? quote.placedByRep?.email ?? "A rep who was removed",
+            requested: cleanPercent(quote.repDiscountPct.toString()),
+            cap: quote.placedByRep ? cleanPercent(quote.placedByRep.maxDiscountPct.toString()) : "0",
+          }
+        : null,
     quote: {
       id: quote.id,
       adjustments: readAdjustments(quote.adjustments),
@@ -366,6 +377,21 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     }
   }
 
+  if (intent === "rep-discount") {
+    const decision = String(form.get("decision") ?? "");
+    if (decision !== "approve" && decision !== "cap" && decision !== "remove") {
+      return { ok: false as const, kind: "quote" as const, error: "Choose what to do with the discount." };
+    }
+    const decided = await decideRepDiscount(session.shop, quoteId, decision as RepDiscountDecision);
+    if (!decided.ok) return { ok: false as const, kind: "quote" as const, error: decided.error };
+    return {
+      ok: true as const,
+      kind: "quote" as const,
+      message: decided.pct ? `Discount of ${decided.pct}% added to the quote. Review it and send.` : "Discount removed. Review the quote and send.",
+      repDiscount: { pct: decided.pct, title: decided.title },
+    };
+  }
+
   if (intent === "note") {
     const saved = await saveInternalNote(session.shop, quoteId, String(form.get("internalNote") ?? ""));
     return saved
@@ -498,7 +524,7 @@ function UpsellBundle({ quoteId }: { quoteId: string }) {
 }
 
 export default function QuoteDetail() {
-  const { quote, aiEnabled, access, quoteOpsEnabled, suggestions, replyLock, lastEmail, timeline, sendLabel: sendText, sendBlocked, draftOrder, draftOrderUnavailable, files } = useLoaderData<typeof loader>();
+  const { quote, aiEnabled, access, quoteOpsEnabled, suggestions, replyLock, lastEmail, timeline, sendLabel: sendText, sendBlocked, draftOrder, draftOrderUnavailable, files, repDiscount } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const aiFetcher = useFetcher<typeof action>();
@@ -562,6 +588,12 @@ export default function QuoteDetail() {
     fd.set("buyerMessage", buyerMessage);
     submit(fd, { method: "post" });
   };
+  // The owner decided a rep's discount: show it in the form, ready to send.
+  useEffect(() => {
+    if (!actionData || !actionData.ok || !("repDiscount" in actionData) || !actionData.repDiscount) return;
+    const d = actionData.repDiscount;
+    setDiscount(d.pct ? { open: true, type: "PERCENTAGE", value: d.pct, title: d.title ?? "" } : { open: false, type: "PERCENTAGE", value: "", title: "" });
+  }, [actionData]);
   const noteFetcher = useFetcher<typeof action>();
   const [note, setNote] = useState(quote.internalNote ?? "");
 
@@ -591,6 +623,14 @@ export default function QuoteDetail() {
     fd.set("intent", intent);
     submit(fd, { method: "post" });
   };
+  const decideDiscount = (decision: "approve" | "cap" | "remove") => {
+    const fd = new FormData();
+    fd.set("intent", "rep-discount");
+    fd.set("decision", decision);
+    submit(fd, { method: "post" });
+  };
+  const decidingDiscount =
+    navigation.state !== "idle" && navigation.formData?.get("intent") === "rep-discount" ? String(navigation.formData.get("decision")) : "";
   const canConvert =
     quoteOpsEnabled &&
     (quote.status === "ACCEPTED" || quote.status === "COUNTERED") &&
@@ -689,6 +729,30 @@ export default function QuoteDetail() {
         {replyLock && (
           <Banner tone="warning" title="Upgrade to reply to this quote" action={{ content: "See plans", url: upgradeUrl(replyLock.upgradeTo) }}>
             <p>{replyLock.message}</p>
+          </Banner>
+        )}
+        {repDiscount && (
+          <Banner tone="warning" title={`${repDiscount.rep} asked for a ${repDiscount.requested}% discount`}>
+            <BlockStack gap="200">
+              <p>
+                {repDiscount.cap === "0"
+                  ? "This rep can’t give discounts without your approval. Decide before you send the quote."
+                  : `That’s more than their limit of ${repDiscount.cap}%. Decide before you send the quote.`}
+              </p>
+              <InlineStack gap="200" wrap>
+                <Button onClick={() => decideDiscount("approve")} loading={decidingDiscount === "approve"} disabled={Boolean(decidingDiscount)}>
+                  {`Approve ${repDiscount.requested}%`}
+                </Button>
+                {repDiscount.cap !== "0" && (
+                  <Button onClick={() => decideDiscount("cap")} loading={decidingDiscount === "cap"} disabled={Boolean(decidingDiscount)}>
+                    {`Use ${repDiscount.cap}%`}
+                  </Button>
+                )}
+                <Button variant="tertiary" onClick={() => decideDiscount("remove")} loading={decidingDiscount === "remove"} disabled={Boolean(decidingDiscount)}>
+                  Remove discount
+                </Button>
+              </InlineStack>
+            </BlockStack>
           </Banner>
         )}
         {buyerLink && (

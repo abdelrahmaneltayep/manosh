@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useFetcher, useLoaderData, useNavigation } from "@remix-run/react";
+import { Form, useActionData, useFetcher, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
 import {
   Page,
   Card,
@@ -16,6 +16,7 @@ import {
   Select,
   IndexTable,
   EmptyState,
+  Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -49,6 +50,8 @@ import { upgradeUrl } from "../lib/upgrade";
 import { emailCopy } from "../lib/email-delivery";
 import { useEmailDelivery } from "../lib/use-email-delivery";
 import { CopyPanel } from "../components/CopyPanel";
+import { parseDiscountCap } from "../lib/rep-discount";
+import { setRepDiscountCap } from "../services/rep-discount.server";
 
 const IS_TEST = process.env.NODE_ENV !== "production";
 const ENABLED = () => process.env.MANNON_FF_REP_PORTAL === "true";
@@ -126,6 +129,12 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
       await unassignCompany(session.shop, String(form.get("repId") ?? ""), String(form.get("companyId") ?? ""));
       return { ok: true, message: "Assignment removed." };
     }
+    if (intent === "discount-cap") {
+      const cap = parseDiscountCap(form.get("maxDiscountPct"));
+      if (!cap.ok) return { ok: false, error: cap.error };
+      const saved = await setRepDiscountCap(session.shop, String(form.get("repId") ?? ""), cap.pct);
+      return saved ? { ok: true, message: "Discount limit saved." } : { ok: false, error: "This rep couldn’t be found." };
+    }
     if (intent === "remove") {
       await removeRep(session.shop, String(form.get("repId") ?? ""));
       return { ok: true, message: "Rep removed." };
@@ -144,6 +153,7 @@ export default function Reps() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const nav = useNavigation();
+  const capSubmit = useSubmit();
   const busy = nav.state === "submitting";
   const busyIntent = busy ? String(nav.formData?.get("intent") ?? "") : "";
 
@@ -152,6 +162,9 @@ export default function Reps() {
   const [note, setNote] = useState("");
   const [assignRep, setAssignRep] = useState("");
   const [assignCo, setAssignCo] = useState("");
+  // Discount limit dialog (Phase 5): which rep, and the value being typed.
+  const [capRep, setCapRep] = useState<{ id: string; label: string } | null>(null);
+  const [capValue, setCapValue] = useState("");
 
   // Dual-mode: the note field always works by hand; Claude only pre-fills it.
   const noteFetcher = useFetcher<typeof action>();
@@ -253,7 +266,7 @@ export default function Reps() {
               resourceName={{ singular: "rep", plural: "reps" }}
               itemCount={data.reps.length}
               selectable={false}
-              headings={[{ title: "Rep" }, { title: "Status" }, { title: "Accounts" }, { title: "Actions", hidden: true }]}
+              headings={[{ title: "Rep" }, { title: "Status" }, { title: "Accounts" }, { title: "Discount limit" }, { title: "Actions", hidden: true }]}
             >
               {data.reps.map((r, i) => (
                 <IndexTable.Row id={r.id} key={r.id} position={i}>
@@ -262,22 +275,67 @@ export default function Reps() {
                     <Badge tone={r.status === "ACTIVE" ? "success" : "attention"}>{REP_STATUS_LABELS[r.status] ?? r.status}</Badge>
                   </IndexTable.Cell>
                   <IndexTable.Cell>{String(r.assignmentCount)}</IndexTable.Cell>
+                  <IndexTable.Cell>{r.maxDiscountPct === "0" ? "Needs approval" : `Up to ${r.maxDiscountPct}%`}</IndexTable.Cell>
                   <IndexTable.Cell>
-                    <ConfirmAction
-                      label="Remove"
-                      size="micro"
-                      variant="tertiary"
-                      title={`Remove ${r.name ?? r.email}?`}
-                      message="They lose access to the rep portal right away and their company assignments are removed. Quotes they placed stay."
-                      confirmLabel="Remove rep"
-                      fields={{ intent: "remove", repId: r.id }}
-                    />
+                    <InlineStack gap="100" wrap={false}>
+                      <Button
+                        size="micro"
+                        variant="tertiary"
+                        accessibilityLabel={`Edit discount limit for ${r.name ?? r.email}`}
+                        onClick={() => {
+                          setCapRep({ id: r.id, label: r.name ?? r.email });
+                          setCapValue(r.maxDiscountPct);
+                        }}
+                      >
+                        Edit limit
+                      </Button>
+                      <ConfirmAction
+                        label="Remove"
+                        size="micro"
+                        variant="tertiary"
+                        title={`Remove ${r.name ?? r.email}?`}
+                        message="They lose access to the rep portal right away and their company assignments are removed. Quotes they placed stay."
+                        confirmLabel="Remove rep"
+                        fields={{ intent: "remove", repId: r.id }}
+                      />
+                    </InlineStack>
                   </IndexTable.Cell>
                 </IndexTable.Row>
               ))}
             </IndexTable>
           )}
         </Card>
+
+        <Modal
+          open={capRep !== null}
+          onClose={() => setCapRep(null)}
+          title={capRep ? `Discount limit for ${capRep.label}` : "Discount limit"}
+          primaryAction={{
+            content: "Save",
+            loading: busyIntent === "discount-cap",
+            onAction: () => {
+              if (!capRep) return;
+              capSubmit({ intent: "discount-cap", repId: capRep.id, maxDiscountPct: capValue }, { method: "post" });
+              setCapRep(null);
+            },
+          }}
+          secondaryActions={[{ content: "Cancel", onAction: () => setCapRep(null) }]}
+        >
+          <Modal.Section>
+            <TextField
+              label="Maximum order discount"
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              suffix="%"
+              value={capValue}
+              onChange={setCapValue}
+              autoComplete="off"
+              helpText="The rep can give up to this discount when they place an order for a buyer. Anything higher waits for your approval on the quote. 0 means every discount needs your approval."
+            />
+          </Modal.Section>
+        </Modal>
 
         {/* 2. Invite */}
         <Card>

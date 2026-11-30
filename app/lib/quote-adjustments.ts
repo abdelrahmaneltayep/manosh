@@ -157,11 +157,12 @@ export function sendLabel(opts: { buyerOffered: boolean }): "Send quote" | "Send
 }
 
 /** Why sending is off, or null when it can be sent. */
-export function sendBlockedReason(q: { status: string; expiresAt: string | Date; now?: Date }): string | null {
+export function sendBlockedReason(q: { status: string; expiresAt: string | Date; now?: Date; repDiscountState?: string | null }): string | null {
   const now = q.now ?? new Date();
   if (q.status === "EXPIRED" || new Date(q.expiresAt).getTime() <= now.getTime()) {
     return "This quote has expired, so it can’t be sent. Duplicate it to send a new one.";
   }
   if (q.status !== "SUBMITTED") return "This quote was already sent.";
+  if (q.repDiscountState === "PENDING") return "Approve, cut or remove the rep’s discount before sending.";
   return null;
 }

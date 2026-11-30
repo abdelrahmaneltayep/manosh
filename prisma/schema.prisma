@@ -502,6 +502,7 @@ model SalesRep {
   magicTokenHash      String? // hash only, never raw
   magicTokenExpiresAt DateTime?
   invitedAt           DateTime?
+  maxDiscountPct      Decimal         @default(0) @db.Decimal(5, 2) // Phase 5: order discount the rep may give without the owner's approval
   assignments         RepAssignment[]
   placedQuotes        Quote[]         @relation("QuotePlacedByRep")
   createdAt           DateTime        @default(now())
@@ -1172,6 +1173,8 @@ model Quote {
   reminderState  Json? // F8: per-quote follow-up state ({ unsubscribed, nudgesSent, overrideCadence })
   placedByRepId  String? // F12: the sales rep who placed/negotiated this on behalf of the buyer
   placedByRep    SalesRep?           @relation("QuotePlacedByRep", fields: [placedByRepId], references: [id], onDelete: SetNull)
+  repDiscountPct Decimal?            @db.Decimal(5, 2) // Phase 5: the discount the rep asked for (percent)
+  repDiscountState RepDiscountState? // Phase 5: applied within the cap, or waiting for / decided by the owner
   displayCurrency String? // F16: buyer-facing currency locked at issue time
   displayRate    Decimal?            @db.Decimal(18, 8) // F16: FX rate (store base -> displayCurrency) locked at issue
   fromRequest    QuoteRequest?       @relation("QuoteFromRequest")
@@ -1575,6 +1578,15 @@ enum QuoteSource {
   IMPORT
 }
 
+// Phase 5 — a rep's discount on a quote they placed.
+enum RepDiscountState {
+  WITHIN_CAP
+  PENDING
+  APPROVED
+  CAPPED
+  REMOVED
+}
+
 enum EventType {
   APP_INSTALLED
   QUOTE_SUBMITTED
@@ -1602,6 +1614,8 @@ enum EventType {
   CATALOG_ASSIGNED
   REP_INVITED
   ORDER_PLACED_ON_BEHALF
+  REP_DISCOUNT_REQUESTED
+  REP_DISCOUNT_DECIDED
   PAYMENT_PLAN_CREATED
   INSTALLMENT_PAID
   PAYLINK_PAID

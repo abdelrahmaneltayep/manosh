@@ -42,7 +42,7 @@ export async function sendQuoteForShop(params: {
   });
   if (!quote) return { ok: false, reason: "not-found", error: "This quote couldn’t be found." };
 
-  const blocked = sendBlockedReason({ status: quote.status, expiresAt: quote.expiresAt, now: params.now });
+  const blocked = sendBlockedReason({ status: quote.status, expiresAt: quote.expiresAt, now: params.now, repDiscountState: quote.repDiscountState });
   if (blocked) return { ok: false, reason: "blocked", error: blocked };
 
   // The prices that will be sent: the edits, else what's stored.

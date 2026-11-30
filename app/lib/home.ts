@@ -19,6 +19,7 @@ export interface AttentionCounts {
   accessRequests: number; // shareable-catalog access requests (NEW)
   overdueInvoices: number; // net-terms invoices past due
   taxToVerify: number; // company tax profiles waiting for verification
+  repDiscounts: number; // rep discounts above their limit waiting for the owner
 }
 
 export interface AttentionFlags {
@@ -45,6 +46,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Rows with work waiting, most urgent job first. Empty array = all caught up. */
 export function attentionItems(c: AttentionCounts, f: AttentionFlags): AttentionItem[] {
   const rows: (AttentionItem | null)[] = [
+    c.repDiscounts > 0
+      ? { id: "repDiscounts", count: c.repDiscounts, label: plural(c.repDiscounts, "rep discount to approve", "rep discounts to approve"), url: "/app/quotes?view=needs-reply", action: "Review discounts" }
+      : null,
     c.quotesToPrice > 0
       ? { id: "quotesToPrice", count: c.quotesToPrice, label: plural(c.quotesToPrice, "quote to price", "quotes to price"), url: "/app/quotes?view=needs-reply", action: "Price quotes" }
       : null,
