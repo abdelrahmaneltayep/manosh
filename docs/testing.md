@@ -127,12 +127,25 @@ against the deployed app.
 
 ## CI
 
-The unit suite runs on every push. For the local e2e suite in GitHub Actions,
-add a job that installs Chromium (`npx playwright install chromium --with-deps`),
-starts a Postgres service, applies the migrations, and runs `npm run test:e2e`
-with the Shopify variables set to placeholders. Upload `.e2e/report.json` and
-`.e2e/artifacts` when the job is not cancelled. The live suite stays manual: it
-spends demo sessions and model calls.
+`.github/workflows/tests.yml` runs on every push and pull request:
+
+1. starts a Postgres 16 service container (a throwaway `mannon_test` database);
+2. `npm ci`, `npx prisma generate`, `npx prisma migrate deploy` against it;
+3. `npm run typecheck`;
+4. `npm test` with `DATABASE_URL` pointing at the service, so the database-backed
+   specs run too (locally they skip without `DATABASE_URL`). A JUnit report is
+   uploaded as the `vitest-junit` artifact.
+
+Every other variable in the workflow is a placeholder (`SHOPIFY_API_KEY`,
+`SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`, `SCOPES`, `SESSION_SECRET`, an empty
+`ANTHROPIC_API_KEY`): the tests stub Shopify and Claude, and the repository is
+public, so the workflow reads no secrets.
+
+The local e2e suite is not in CI yet. To add it: a job that installs Chromium
+(`npx playwright install chromium --with-deps`), uses the same Postgres service and
+migrations, and runs `npm run test:e2e` with the same placeholders; upload
+`.e2e/report.json` and `.e2e/artifacts` when the job is not cancelled. The live
+suite stays manual: it spends demo sessions and model calls.
 
 ## Storefront test from your machine (`npm run test:storefront`)
 
