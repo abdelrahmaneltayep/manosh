@@ -3,6 +3,7 @@
    hides the theme's price/ATC elements and shows a "Request a Quote" CTA. This
    script never handles or renders a price — only the hide decision. */
 (function () {
+  var DYNAMIC_CHECKOUT = ".shopify-payment-button";
   var root = document.querySelector("[data-mannon-pg]");
   if (!root) return;
 
@@ -32,7 +33,12 @@
     .then(function (d) {
       if (!d || (!d.hidePrice && !d.hideAtc)) return; // nothing to hide → theme unchanged
       if (d.hidePrice) hideAll(root.getAttribute("data-price-selector"));
-      if (d.hideAtc) hideAll(root.getAttribute("data-atc-selector"));
+      if (d.hideAtc) {
+        hideAll(root.getAttribute("data-atc-selector"));
+        // Shopify's "Buy it now" (dynamic checkout) is a second way to buy: hide it
+        // too, even where the block was saved with an older selector setting.
+        hideAll(DYNAMIC_CHECKOUT);
+      }
 
       var cta = root.querySelector("[data-mannon-pg-cta]");
       // A label left at the English default follows the shopper's language.
