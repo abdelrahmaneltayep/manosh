@@ -59,7 +59,8 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 - Theme: draft "Backup before demo setup" (copy of `test-data`); on the live theme, the announcement bar is shown with new text. No code edited.
 - Navigation: the Main menu gets "Try Mannon" with 6 links.
 - Collection: Wholesale (3 products).
-- Mannon: price rule "Collection: Wholesale" added, old "Logged-out visitors" rule deleted; storefront button on; cart requests allowed.
+- Mannon: price rule "Collection: Wholesale" (hides the price and Add to cart) is the only rule; the old "Logged-out visitors" rule and the first price-only Wholesale rule were deleted; storefront button on; cart requests allowed.
+- Theme editor: the Price / ATC gate block's Add-to-Cart selector also hides `.shopify-payment-button` (Buy it now).
 
 ## Visitor test (step 8), 2026-11-30 evening
 
@@ -80,6 +81,6 @@ Cleaned up: the test request and offer were both declined in Mannon.
 
 ### For the owner to decide
 
-- **Hidden prices still allow checkout.** To make Hidden prices look complete, edit the rule "Collection: Wholesale" so it also hides Add to cart. Note that the gate block's default Add-to-Cart selector doesn't include the theme's "Buy it now" button (`.shopify-payment-button`), so that button would stay. A code fix could add it to the default.
+- **Done (owner approved): hidden prices no longer allow checkout.** Mannon can't edit a price rule, so a new rule **Collection: Wholesale** (hides the price and Add to cart, priority 1, Active) replaced the old price-only one, which was deleted. In the theme editor, the Price / ATC gate block's "Add-to-Cart CSS selector(s) to hide" now also lists `.shopify-payment-button`, so Buy it now hides too. Checked as a visitor: The Collection Snowboard: Liquid shows no price, no Add to cart and no Buy it now. The demo product outside Wholesale is unchanged (`8e-wholesale-checkout-hidden.jpg`). For other stores, the block's default selector still leaves Buy it now. A code change would fix that, and it would need `shopify app deploy`.
 - **Two Request a Quote buttons on Wholesale products.** That's cosmetic: the gate's call to action plus the product page's quote block. Either change the gate's button text in the theme editor, or leave it.
 - The offer confirmation says "will reply by email", while Mannon's email sending is off. The merchant still replies, by copying the message from Mannon.
