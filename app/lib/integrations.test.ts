@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { integrationRows, type IntegrationInput } from "./integrations";
 
-const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true, email: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null };
+const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true, email: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null, zapierKeys: 0 };
 
 describe("Settings › Integrations rows", () => {
   it("one row per integration, each with its plan", () => {
@@ -10,13 +10,14 @@ describe("Settings › Integrations rows", () => {
       ["email", "Every plan", "Not connected"],
       ["claude", "Growth", "Needs a plan"],
       ["accounting", "Scale", "Needs a plan"],
+      ["zapier", "Scale", "Needs a plan"],
       ["erp", "Scale", "Needs a plan"],
     ]);
   });
 
   it("shows what is connected on a plan that includes it", () => {
-    const rows = integrationRows({ ...base, plan: "scale", emailConnected: true, accounting: { provider: "XERO", status: "CONNECTED" }, erp: { kind: "WEBHOOK", status: "CONNECTED" } });
-    expect(rows.map((r) => r.status)).toEqual(["Connected", "On", "Connected", "Connected"]);
+    const rows = integrationRows({ ...base, plan: "scale", emailConnected: true, accounting: { provider: "XERO", status: "CONNECTED" }, erp: { kind: "WEBHOOK", status: "CONNECTED" }, zapierKeys: 1 });
+    expect(rows.map((r) => r.status)).toEqual(["Connected", "On", "Connected", "Connected", "Connected"]);
     expect(rows.find((r) => r.id === "accounting")?.name).toBe("Accounting (Xero)");
   });
 
@@ -25,11 +26,15 @@ describe("Settings › Integrations rows", () => {
     expect(rows.find((r) => r.id === "erp")).toMatchObject({ status: "Paused", tone: "warning", action: { content: "Manage" } });
   });
 
+  it("Zapier keys kept below Scale read Paused", () => {
+    expect(integrationRows({ ...base, plan: "growth", zapierKeys: 2 }).find((r) => r.id === "zapier")).toMatchObject({ status: "Paused", tone: "warning", action: { content: "Manage", url: "/app/zapier" } });
+  });
+
   it("leaves out Email while email sending is switched off (for now)", () => {
-    expect(integrationRows({ ...base, flags: { ...base.flags, email: false } }).map((r) => r.id)).toEqual(["claude", "accounting", "erp"]);
+    expect(integrationRows({ ...base, flags: { ...base.flags, email: false } }).map((r) => r.id)).toEqual(["claude", "accounting", "zapier", "erp"]);
   });
 
   it("leaves out integrations switched off in this app", () => {
-    expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true } }).map((r) => r.id)).toEqual(["email", "claude"]);
+    expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true } }).map((r) => r.id)).toEqual(["email", "claude", "zapier"]);
   });
 });

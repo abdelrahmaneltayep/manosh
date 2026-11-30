@@ -17,12 +17,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     where: { shopifyDomain: session.shop },
     select: { id: true, plan: true, legacyPlan: true, claudeEnabled: true },
   });
-  const [accounting, erp] = shop
+  const [accounting, erp, zapierKeys] = shop
     ? await Promise.all([
         prisma.accountingConnection.findFirst({ where: { shopId: shop.id }, select: { provider: true, status: true }, orderBy: { connectedAt: "desc" } }),
         prisma.erpConnection.findUnique({ where: { shopId: shop.id }, select: { kind: true, status: true } }),
+        prisma.apiKey.count({ where: { shopId: shop.id, revokedAt: null } }),
       ])
-    : [null, null];
+    : [null, null, 0];
   const flags = navFlags(process.env);
   return {
     rows: integrationRows({
@@ -32,6 +33,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       claudeEnabled: shop?.claudeEnabled ?? true,
       accounting: accounting ? { provider: accounting.provider, status: accounting.status } : null,
       erp: erp ? { kind: erp.kind, status: erp.status } : null,
+      zapierKeys,
     }),
   };
 };

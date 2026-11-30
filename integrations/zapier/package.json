@@ -1,0 +1,20 @@
+{
+  "name": "mannon-zapier",
+  "version": "1.0.0",
+  "description": "Mannon in Zapier: start Zaps when a B2B quote comes in, is sent or is ordered.",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "validate": "node validate.js",
+    "try": "node try.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.3.0"
+  },
+  "devDependencies": {
+    "zapier-platform-schema": "19.3.0"
+  }
+}

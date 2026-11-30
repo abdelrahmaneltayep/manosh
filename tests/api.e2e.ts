@@ -68,4 +68,19 @@ describe("public API", { tags: ["smoke", "api"] }, () => {
       expect(await res.json()).toMatchObject({ enabled: false, quotes: [] });
     }
   });
+
+  test("/api/zapier refuses a missing or unknown key and never caches", async ({ app }) => {
+    for (const path of ["/api/zapier/me", "/api/zapier/triggers/new_quote"]) {
+      const none = await fetch(new URL(path, app.baseUrl));
+      expect(none.status).toBe(401);
+      expect(none.headers.get("cache-control")).toMatch(/no-store/);
+      expect(await none.json()).toMatchObject({ error: expect.any(String) });
+      const wrong = await fetch(new URL(path, app.baseUrl), { headers: { "x-api-key": "mnn_not-a-real-key" } });
+      expect(wrong.status).toBe(401);
+      const bearer = await fetch(new URL(path, app.baseUrl), { headers: { authorization: "Bearer mnn_not-a-real-key" } });
+      expect(bearer.status).toBe(401);
+    }
+    const post = await fetch(new URL("/api/zapier/me", app.baseUrl), { method: "POST" });
+    expect(post.status).toBe(405);
+  });
 });

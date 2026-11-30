@@ -82,6 +82,18 @@ Notes:
 - **Event payloads carry no PII** (ids + numbers only), so the Event stream is safe to retain for
   analytics within the shop's lifetime and is erased on `shop/redact`.
 
+## Zapier (Phase 5)
+
+- A store connects Zapier with an API key it makes in Mannon (Scale plan). Only the
+  key's sha256 is stored (`ApiKey.keyHash`); the key is shown once. Keys are revoked by
+  the merchant and deleted with the shop on `shop/redact`.
+- Through a key, Zapier can only **read** the store's quote feed
+  (`/api/zapier/triggers/*`): company name, buyer name and email, status, PO number,
+  line count and Shopify's calculated total. It can't change anything in Mannon or
+  Shopify. No Shopify scope is added.
+- That data leaves Mannon only to the Zapier account the merchant connected, at the
+  merchant's choice; the Zapier page says what it shares.
+
 ---
 
 ## Trust checklist (S19 gauntlet)
@@ -90,7 +102,7 @@ Notes:
 - [ ] `shop/redact` leaves nothing shop-scoped behind (verified from a fresh install).
 - [ ] `customers/redact` erases only the target buyer's PII.
 - [ ] Declared scopes == used scopes == this table.
-- [ ] Secrets hashed (magic-link tokens), no raw tokens stored.
+- [ ] Secrets hashed (magic-link tokens, API keys), no raw tokens stored.
 - [ ] No PII in Event payloads or analytics events.
 - [ ] Billing works fresh install → no plan → plan approved in Shopify → shown in the app, on every tier.
 

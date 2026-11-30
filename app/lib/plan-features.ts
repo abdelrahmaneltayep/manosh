@@ -38,7 +38,8 @@ export type PlanFeature =
   | "erpSync"
   | "aiOrderPad"
   | "priceRules"
-  | "priceRuleTargeting";
+  | "priceRuleTargeting"
+  | "zapier";
 
 /** The lowest plan whose capabilities pass `test`. */
 function lowestPlanWhere(test: (c: PlanCapabilities) => boolean): PlanHandle {
@@ -70,6 +71,8 @@ export const FEATURE_PLAN: Record<PlanFeature, PlanHandle> = {
   // Owner decisions, 27 Nov 2026.
   erpSync: "scale",
   aiOrderPad: lowestPlanWhere((c) => c.aiCounter), // the AI purchase-order reader rides with Claude: Growth
+  // Phase 5: a reason to pay for Scale, like the other connections (accounting, ERP).
+  zapier: "scale",
 };
 
 export const FEATURE_LABEL: Record<PlanFeature, string> = {
@@ -89,6 +92,7 @@ export const FEATURE_LABEL: Record<PlanFeature, string> = {
   aiOrderPad: "Reading a pasted purchase order with Claude",
   priceRules: "Price rules",
   priceRuleTargeting: "Targeting by tag, product or collection",
+  zapier: "Zapier",
 };
 
 /** The tier a shop gets, from its stored plan (grandfathering honoured). */

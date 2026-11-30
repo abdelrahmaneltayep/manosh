@@ -166,7 +166,7 @@ e2e check, not only a unit test.
 |---|---|
 | Framework | Remix 2 (Shopify Remix template), TypeScript, Vite |
 | Admin UI | Polaris React 12, App Bridge React 4, React 18 |
-| Database | Postgres (Neon) via Prisma 6. 50 migrations |
+| Database | Postgres (Neon) via Prisma 6. 51 migrations |
 | Sessions | Prisma session storage |
 | Auth | Shopify's new embedded auth strategy (token exchange), expiring offline tokens |
 | Shopify API | Admin GraphQL, version 2026-04 |
@@ -226,7 +226,7 @@ Names only; values live in Fly secrets and must never be printed or committed.
 | Email | Off for now. Turned on by `MANNON_FF_EMAIL=true` plus `MANNON_MAIL_FROM` and `POSTMARK_SERVER_TOKEN` (secret); optional `POSTMARK_MESSAGE_STREAM` (see section 11, gap 1) |
 | Integrations | `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `MANNON_ENCRYPTION_KEY`, `MANNON_VAPID_PUBLIC_KEY`, `MANNON_VAPID_PRIVATE_KEY` |
 | Monitoring | `SENTRY_DSN`, `POSTHOG_API_KEY`, `POSTHOG_HOST` |
-| Other | `MANNON_DEMO_SHOP`, `MANNON_MERCHANT_ALERT_EMAIL`, `SHOPIFY_APP_HANDLE` |
+| Other | `MANNON_DEMO_SHOP`, `MANNON_MERCHANT_ALERT_EMAIL`, `SHOPIFY_APP_HANDLE`, `MANNON_ZAPIER_INVITE_URL` (optional, not secret: the Mannon app's link in Zapier once published) |
 
 **Feature flags** (`MANNON_FF_*`): every feature flag is set to `"true"` in `fly.toml`,
 including `MANNON_FF_PLAN_V3`. `MANNON_FF_DISCOVERY` is deliberately unset. A route
@@ -290,6 +290,7 @@ the one data step, safe to run twice.
 | 9 | `20261128190000_quote_drafts` | 4 | New `QuoteDraft` table (unsent portal quotes) and two defaulted follow-up settings |
 | 10 | `20261130100000_rep_discount_caps` | 5 | `SalesRep.maxDiscountPct` (default 0), nullable `Quote.repDiscountPct` / `repDiscountState`, two event types |
 | 11 | `20261130110000_credit_limit_currency` | 5 | Nullable `CreditProfile.currency` (the limit's currency; existing limits count in the one currency the company is invoiced in) |
+| 12 | `20261130120000_api_keys` | 5 | New `ApiKey` table (Zapier keys, hash only) |
 
 Then, once, after the deploy (safe to repeat): turn open storefront requests from
 known buyers into quotes.
@@ -410,6 +411,9 @@ Lessons that still apply:
    promotional video; search terms exceed Shopify's limit of five; no Arabic or French
    listing translation yet.
 10. **The lead list is unverified** (section 12).
+11. **Mannon's Zapier app isn't published.** The app, keys and trigger feeds are built
+    and checked against Zapier's schema and test harness (`integrations/zapier/README.md`);
+    the owner pushes it from a Zapier developer account and sets `MANNON_ZAPIER_INVITE_URL`.
 
 ---
 

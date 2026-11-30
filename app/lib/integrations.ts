@@ -10,10 +10,12 @@ export interface IntegrationInput {
   claudeEnabled: boolean;
   accounting: { provider: string; status: string } | null;
   erp: { kind: string; status: string } | null;
+  /** Active Zapier API keys. */
+  zapierKeys: number;
 }
 
 export interface IntegrationRow {
-  id: "email" | "claude" | "accounting" | "erp";
+  id: "email" | "claude" | "accounting" | "erp" | "zapier";
   name: string;
   what: string;
   /** "Every plan", or the plan that includes it. */
@@ -64,6 +66,16 @@ export function integrationRows(i: IntegrationInput): IntegrationRow[] {
       action: { content: i.accounting ? "Manage" : a.allowed ? "Connect" : "Learn more", url: "/app/accounting" },
     });
   }
+  const z = gated("zapier", i.plan);
+  rows.push({
+    id: "zapier",
+    name: "Zapier",
+    what: "Starts a Zap when a quote comes in, is sent or is ordered: a spreadsheet row, a Slack message, a CRM deal.",
+    planLabel: z.planLabel,
+    status: i.zapierKeys > 0 && !z.allowed ? "Paused" : !z.allowed ? "Needs a plan" : i.zapierKeys > 0 ? "Connected" : "Not connected",
+    tone: i.zapierKeys > 0 ? (z.allowed ? "success" : "warning") : undefined,
+    action: { content: i.zapierKeys > 0 ? "Manage" : z.allowed ? "Connect" : "Learn more", url: "/app/zapier" },
+  });
   if (i.flags.erp) {
     const e = gated("erpSync", i.plan);
     const paused = Boolean(i.erp) && !e.allowed;

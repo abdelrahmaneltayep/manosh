@@ -92,6 +92,7 @@ model Shop {
   quoteRequests         QuoteRequest[]
   quoteFiles            QuoteFile[]
   quoteDrafts           QuoteDraft[]
+  apiKeys               ApiKey[]
   quoteForms            QuoteForm[]
   priceVisibilityRules  PriceVisibilityRule[]
   publicCatalogs        PublicCatalog[]
@@ -1577,6 +1578,22 @@ enum QuoteSource {
   REP
   DUPLICATE
   IMPORT
+}
+
+// Phase 5 — a key a store makes to connect Zapier (and, later, its own API
+// calls). Only the hash is stored; the key is shown once when it's made.
+model ApiKey {
+  id         String    @id @default(cuid())
+  shopId     String
+  shop       Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name       String // e.g. "Zapier"
+  keyHash    String    @unique // sha256 of the key, never the key
+  prefix     String // first characters, so the merchant can tell keys apart
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([shopId])
 }
 
 // Phase 5 — a rep's discount on a quote they placed.
