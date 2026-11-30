@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { Form, isRouteErrorResponse, useActionData, useLoaderData, useNavigation, useRouteError } from "@remix-run/react";
 import { Badge, Banner, BlockStack, Box, Button, Card, IndexTable, InlineStack, List, Page, Text, TextField } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { useState } from "react";
@@ -162,6 +162,27 @@ export default function Zapier() {
 }
 
 export function ErrorBoundary() {
+  // Zapier is switched off (MANNON_FF_ZAPIER): the loader 404s. Say so plainly,
+  // rather than "couldn't load", which suggests something broke.
+  const error = useRouteError();
+  if (isRouteErrorResponse(error) && error.status === 404) {
+    return (
+      <Page backAction={{ content: "Integrations", url: "/app/integrations" }}>
+        <TitleBar title="Zapier" />
+        <Card>
+          <BlockStack gap="200">
+            <Text as="h2" variant="headingMd">Zapier isn’t available</Text>
+            <Text as="p" tone="subdued">
+              Mannon doesn’t connect to Zapier at the moment. Your other integrations are on the Integrations page.
+            </Text>
+            <InlineStack>
+              <Button url="/app/integrations">Go to Integrations</Button>
+            </InlineStack>
+          </BlockStack>
+        </Card>
+      </Page>
+    );
+  }
   return (
     <Page>
       <TitleBar title="Zapier" />
