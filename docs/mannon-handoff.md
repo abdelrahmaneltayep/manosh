@@ -166,7 +166,7 @@ e2e check, not only a unit test.
 |---|---|
 | Framework | Remix 2 (Shopify Remix template), TypeScript, Vite |
 | Admin UI | Polaris React 12, App Bridge React 4, React 18 |
-| Database | Postgres (Neon) via Prisma 6. 49 migrations |
+| Database | Postgres (Neon) via Prisma 6. 50 migrations |
 | Sessions | Prisma session storage |
 | Auth | Shopify's new embedded auth strategy (token exchange), expiring offline tokens |
 | Shopify API | Admin GraphQL, version 2026-04 |
@@ -289,6 +289,7 @@ the one data step, safe to run twice.
 | 8 | `20261128180000_quote_files` | 4 | New `QuoteFile` table: files buyers attach to quote requests (private) |
 | 9 | `20261128190000_quote_drafts` | 4 | New `QuoteDraft` table (unsent portal quotes) and two defaulted follow-up settings |
 | 10 | `20261130100000_rep_discount_caps` | 5 | `SalesRep.maxDiscountPct` (default 0), nullable `Quote.repDiscountPct` / `repDiscountState`, two event types |
+| 11 | `20261130110000_credit_limit_currency` | 5 | Nullable `CreditProfile.currency` (the limit's currency; existing limits count in the one currency the company is invoiced in) |
 
 Then, once, after the deploy (safe to repeat): turn open storefront requests from
 known buyers into quotes.

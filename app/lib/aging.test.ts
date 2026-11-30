@@ -2,8 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   agingBucket,
   daysOverdue,
-  bucketInvoices,
-  totalOutstanding,
+  bucketInvoicesByCurrency,
 } from "./aging";
 
 const NOW = new Date("2026-07-27T12:00:00Z");
@@ -36,40 +35,44 @@ describe("agingBucket", () => {
   });
 });
 
-describe("bucketInvoices", () => {
+describe("bucketInvoicesByCurrency", () => {
   it("sums OPEN/OVERDUE amounts into buckets and ignores PAID/VOID", () => {
-    const totals = bucketInvoices(
+    const [usd] = bucketInvoicesByCurrency(
       [
-        { amount: 100, dueDate: d("2026-08-10"), status: "OPEN" }, // current
-        { amount: 50, dueDate: d("2026-07-15"), status: "OVERDUE" }, // 1-30
-        { amount: 999, dueDate: d("2026-07-01"), status: "PAID" }, // ignored
-        { amount: 200, dueDate: d("2026-06-01"), status: "OPEN" }, // 31-60
+        { amount: "100", currency: "USD", dueDate: d("2026-08-10"), status: "OPEN" }, // current
+        { amount: "50", currency: "USD", dueDate: d("2026-07-15"), status: "OVERDUE" }, // 1-30
+        { amount: "999", currency: "USD", dueDate: d("2026-07-01"), status: "PAID" }, // ignored
+        { amount: "200", currency: "USD", dueDate: d("2026-06-01"), status: "OPEN" }, // 31-60
       ],
       NOW,
     );
-    expect(totals.current).toBe(100);
-    expect(totals["1-30"]).toBe(50);
-    expect(totals["31-60"]).toBe(200);
-    expect(totals["60+"]).toBe(0);
-    expect(totalOutstanding(totals)).toBe(350);
+    expect(usd).toEqual({ currencyCode: "USD", buckets: { current: "100", "1-30": "50", "31-60": "200", "60+": "0" }, total: "350" });
   });
-});
 
-describe("exact money sums", () => {
-  it("adds without float drift", async () => {
-    const { sumMoney } = await import("./aging");
-    expect(sumMoney([0.1, 0.2])).toBe(0.3);
-    expect(sumMoney(["1234.5678", "0.0001", 0.1, 0.2])).toBe(1234.8679);
-  });
-  it("buckets add exactly", () => {
-    const t = bucketInvoices(
+  it("keeps each currency apart: no bucket or total adds USD to CAD", () => {
+    const rows = bucketInvoicesByCurrency(
       [
-        { amount: 0.1, dueDate: "2026-12-31", status: "OPEN" },
-        { amount: 0.2, dueDate: "2026-12-31", status: "OPEN" },
+        { amount: "1000.0000", currency: "USD", dueDate: d("2026-08-10"), status: "OPEN" },
+        { amount: "1000.0000", currency: "CAD", dueDate: d("2026-08-10"), status: "OPEN" },
+        { amount: "25.5000", currency: "CAD", dueDate: d("2026-04-01"), status: "OVERDUE" },
+      ],
+      NOW,
+    );
+    expect(rows.map((r) => [r.currencyCode, r.total, r.buckets.current, r.buckets["60+"]])).toEqual([
+      ["CAD", "1025.5000", "1000.0000", "25.5000"],
+      ["USD", "1000.0000", "1000.0000", "0"],
+    ]);
+  });
+
+  it("adds exactly, without float drift", () => {
+    const [t] = bucketInvoicesByCurrency(
+      [
+        { amount: "0.1", currency: "USD", dueDate: "2026-12-31", status: "OPEN" },
+        { amount: "0.2", currency: "USD", dueDate: "2026-12-31", status: "OPEN" },
       ],
       "2026-01-01",
     );
-    expect(t.current).toBe(0.3);
-    expect(totalOutstanding(t)).toBe(0.3);
+    expect(t.buckets.current).toBe("0.3");
+    expect(t.total).toBe("0.3");
   });
 });

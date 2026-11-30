@@ -1,7 +1,7 @@
 // Client-safe, pure aging + credit-bucket logic. Kept out of *.server so the
 // aging dashboard can render buckets without pulling Prisma into the client
-// bundle. Money is handled as numbers here only for bucketing/summing display
-// values — the authoritative amounts are the Decimal snapshots in the DB.
+// bundle. Amounts are the stored invoice snapshots, added exactly per currency.
+import { addDecimal } from "./decimal";
 
 export type AgingBucket = "current" | "1-30" | "31-60" | "60+";
 
@@ -51,26 +51,37 @@ export function agingBucket(dueDate: Date | string, now: Date | string): AgingBu
 }
 
 export interface AgingInvoice {
-  amount: number;
+  /** The stored invoice amount, as a decimal string (or number from a test). */
+  amount: string | number;
+  currency: string;
   dueDate: Date | string;
   status: string; // OPEN | OVERDUE | PAID | VOID
 }
 
-export type AgingTotals = Record<AgingBucket, number>;
-
-/** Sum outstanding (OPEN/OVERDUE) amounts into the four aging buckets. Pure. */
-export function bucketInvoices(invoices: AgingInvoice[], now: Date | string): AgingTotals {
-  const units: AgingTotals = { current: 0, "1-30": 0, "31-60": 0, "60+": 0 };
-  for (const inv of invoices) {
-    if (inv.status !== "OPEN" && inv.status !== "OVERDUE") continue;
-    units[agingBucket(inv.dueDate, now)] += toMoneyUnits(inv.amount);
-  }
-  const totals = { ...units };
-  for (const b of AGING_BUCKETS) totals[b] = fromMoneyUnits(units[b]);
-  return totals;
+/** Outstanding money in one currency: the four buckets and their total, as exact decimal strings. */
+export interface CurrencyAging {
+  currencyCode: string;
+  buckets: Record<AgingBucket, string>;
+  total: string;
 }
 
-/** Total outstanding across all buckets. */
-export function totalOutstanding(totals: AgingTotals): number {
-  return sumMoney(AGING_BUCKETS.map((b) => totals[b]));
+/**
+ * Bucket outstanding (OPEN/OVERDUE) invoices by age, one set of buckets per
+ * currency. Amounts in different currencies are never added together, and
+ * nothing is converted. Ordered by currency code (amounts in different
+ * currencies aren't compared, even to sort). Pure.
+ */
+export function bucketInvoicesByCurrency(invoices: AgingInvoice[], now: Date | string): CurrencyAging[] {
+  const byCurrency = new Map<string, CurrencyAging>();
+  for (const inv of invoices) {
+    if (inv.status !== "OPEN" && inv.status !== "OVERDUE") continue;
+    const code = inv.currency || "USD";
+    const row = byCurrency.get(code) ?? { currencyCode: code, buckets: { current: "0", "1-30": "0", "31-60": "0", "60+": "0" }, total: "0" };
+    const amount = String(inv.amount);
+    const b = agingBucket(inv.dueDate, now);
+    row.buckets[b] = addDecimal(row.buckets[b], amount);
+    row.total = addDecimal(row.total, amount);
+    byCurrency.set(code, row);
+  }
+  return [...byCurrency.values()].sort((a, b) => a.currencyCode.localeCompare(b.currencyCode));
 }

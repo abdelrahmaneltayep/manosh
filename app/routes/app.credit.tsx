@@ -41,6 +41,7 @@ import {
 } from "../services/credit.server";
 import { AGING_BUCKETS, AGING_LABELS } from "../lib/aging";
 import { formatDate, formatMoney } from "../lib/format";
+import { getCatalog } from "../services/catalog.server";
 import { claudeAccess, CLAUDE_UNAVAILABLE_COPY, CLAUDE_UPGRADE_COPY, CLAUDE_TRIAL_ENDED_COPY, type ClaudeAccess } from "../config/plans";
 import { requireClaudeAccess } from "../services/claude-access.server";
 import { draftCreditRiskFlag } from "../services/insights-ai.server";
@@ -65,12 +66,39 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // Credit limits, aging, and profiles are Growth-only.
   const aging = enabled && growth ? await getAgingReport(session.shop) : null;
   const companies = enabled && growth ? await listCompaniesWithCredit(session.shop) : [];
+  // The credit limit's currency: the store's, any currency it sells or invoices
+  // in, or one already set. Mannon never converts between them.
+  let storeCurrency: string | null = null;
+  if (enabled && growth) {
+    try {
+      storeCurrency = (await getCatalog(session.shop))[0]?.currencyCode ?? null;
+    } catch {
+      storeCurrency = null;
+    }
+  }
 
   const shopRow = await prisma.shop.findUnique({
     where: { shopifyDomain: session.shop },
-    select: { plan: true, legacyPlan: true, claudeTrialStartedAt: true, claudeEnabled: true },
+    select: { plan: true, legacyPlan: true, claudeTrialStartedAt: true, claudeEnabled: true, supportedCurrencies: true },
   });
   const access = claudeAccess(shopRow ?? { plan: "FREE" }, new Date());
+  const currencyOptions = [
+    ...new Set(
+      [
+        storeCurrency,
+        ...((shopRow?.supportedCurrencies as string[] | null) ?? []),
+        ...companies.map((c) => c.currency),
+        ...(aging?.totals.map((t) => t.currencyCode) ?? []),
+      ].filter((c): c is string => typeof c === "string" && /^[A-Z]{3}$/.test(c)),
+    ),
+  ];
+  // Each company's limit currency as the form should show it: the one set, else
+  // the one it's invoiced in (when there's just one), else the store's.
+  const owedIn = new Map((aging?.rows ?? []).map((r) => [r.companyId, r.outstanding.map((o) => o.currencyCode)]));
+  const companiesWithCurrency = companies.map((c) => {
+    const owed = owedIn.get(c.id) ?? [];
+    return { ...c, currency: c.currency ?? (owed.length === 1 ? owed[0] : storeCurrency ?? currencyOptions[0] ?? "USD") };
+  });
 
   return {
     enabled,
@@ -78,7 +106,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     access,
     aging,
     summary,
-    companies,
+    companies: companiesWithCurrency,
+    currencyOptions: currencyOptions.length ? currencyOptions : ["USD"],
     termOptions: [...TERM_OPTIONS] as number[],
     invoices: invoices.map((i) => ({
       id: i.id,
@@ -149,6 +178,7 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
     }
     const parsed = validateCreditProfile({
       creditLimit: Number(form.get("creditLimit")),
+      currency: String(form.get("currency") ?? ""),
       termsDays: Number(form.get("termsDays")),
       status: String(form.get("status") ?? "ACTIVE"),
     });
@@ -169,7 +199,7 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
           type: "CREDIT_OVERRIDE",
           entityType: "Company",
           entityId: companyId,
-          payload: { creditLimit: parsed.value.creditLimit, reasonLength: reason.length },
+          payload: { creditLimit: parsed.value.creditLimit, currency: parsed.value.currency, reasonLength: reason.length },
         });
       }
     }
@@ -259,6 +289,7 @@ export default function Credit() {
   const [companyId, setCompanyId] = useState(data.companies[0]?.id ?? "");
   const selected = data.companies.find((c) => c.id === companyId);
   const [limit, setLimit] = useState(String(selected?.creditLimit ?? 0));
+  const [currency, setCurrency] = useState(selected?.currency ?? data.currencyOptions[0]);
   const [terms, setTerms] = useState(String(selected?.termsDays ?? 30));
   const [holdStatus, setHoldStatus] = useState(selected?.status ?? "ACTIVE");
   const [reason, setReason] = useState("");
@@ -267,6 +298,7 @@ export default function Credit() {
     setCompanyId(id);
     const c = data.companies.find((x) => x.id === id);
     setLimit(String(c?.creditLimit ?? 0));
+    setCurrency(c?.currency ?? data.currencyOptions[0]);
     setTerms(String(c?.termsDays ?? 30));
     setHoldStatus(c?.status ?? "ACTIVE");
     setReason("");
@@ -330,18 +362,42 @@ export default function Credit() {
               <Text as="h2" variant="headingMd">
                 Aging
               </Text>
-              <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="300">
-                {AGING_BUCKETS.map((b) => (
-                  <Box key={b} background="bg-surface-secondary" borderRadius="200" padding="300">
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      {AGING_LABELS[b]}
+              {data.aging.totals.length === 0 && (
+                <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="300">
+                  {AGING_BUCKETS.map((b) => (
+                    <Box key={b} background="bg-surface-secondary" borderRadius="200" padding="300">
+                      <Text as="p" tone="subdued" variant="bodySm">
+                        {AGING_LABELS[b]}
+                      </Text>
+                      <Text as="p" variant="headingLg">
+                        —
+                      </Text>
+                    </Box>
+                  ))}
+                </InlineGrid>
+              )}
+              {/* One row of buckets per currency: amounts in different currencies are never added. */}
+              {data.aging.totals.map((t) => (
+                <BlockStack key={t.currencyCode} gap="200">
+                  {data.aging!.totals.length > 1 && (
+                    <Text as="h3" variant="headingSm">
+                      {t.currencyCode}
                     </Text>
-                    <Text as="p" variant="headingLg">
-                      {data.aging!.totals[b].toFixed(2)}
-                    </Text>
-                  </Box>
-                ))}
-              </InlineGrid>
+                  )}
+                  <InlineGrid columns={{ xs: 1, sm: 2, md: 4 }} gap="300">
+                    {AGING_BUCKETS.map((b) => (
+                      <Box key={b} background="bg-surface-secondary" borderRadius="200" padding="300">
+                        <Text as="p" tone="subdued" variant="bodySm">
+                          {AGING_LABELS[b]}
+                        </Text>
+                        <Text as="p" variant="headingLg">
+                          {formatMoney(t.buckets[b], t.currencyCode)}
+                        </Text>
+                      </Box>
+                    ))}
+                  </InlineGrid>
+                </BlockStack>
+              ))}
               {data.aging.rows.length === 0 ? (
                 <Text as="p" tone="subdued">
                   No outstanding balances yet. Balances appear here once net-terms
@@ -361,8 +417,12 @@ export default function Credit() {
                             {r.onHold && <Badge tone="critical">On hold</Badge>}
                           </InlineStack>
                           <Text as="span" numeric>
-                            {r.outstanding.toFixed(2)}
-                            {r.creditLimit > 0 ? ` / ${r.creditLimit.toFixed(2)} limit` : ""}
+                            {r.outstanding.length ? r.outstanding.map((o) => formatMoney(o.amount, o.currencyCode)).join(", ") : formatMoney("0", r.limitCurrency ?? data.currencyOptions[0])}
+                            {Number(r.creditLimit) > 0
+                              ? r.limitCurrency || r.outstanding.length === 1
+                                ? ` / ${formatMoney(r.creditLimit, r.limitCurrency ?? r.outstanding[0].currencyCode)} limit`
+                                : ` / ${Number(r.creditLimit).toLocaleString("en-US")} limit (choose its currency below)`
+                              : ""}
                           </Text>
                         </InlineStack>
                       </Box>
@@ -479,7 +539,7 @@ export default function Credit() {
                     value={companyId}
                     onChange={onPickCompany}
                   />
-                  <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
+                  <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">
                     <TextField
                       label="Credit limit"
                       type="number"
@@ -488,9 +548,17 @@ export default function Credit() {
                       onChange={setLimit}
                       min={0}
                       step={0.01}
-                      prefix="$"
+                      suffix={currency}
                       autoComplete="off"
                       helpText="Enter 0 for no limit."
+                    />
+                    <Select
+                      label="Limit currency"
+                      name="currency"
+                      options={data.currencyOptions.map((c) => ({ label: c, value: c }))}
+                      value={currency}
+                      onChange={setCurrency}
+                      helpText="Only invoices and orders in this currency count toward the limit. If others exist, the order waits for you."
                     />
                     <Select
                       label="Payment terms"

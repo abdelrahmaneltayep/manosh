@@ -2,7 +2,7 @@ import type { Invoice } from "@prisma/client";
 import { sumRevenue } from "./dashboard.server";
 import prisma from "../db.server";
 import { appendEvent } from "./events.server";
-import { bucketInvoices, sumMoney, type AgingTotals } from "../lib/aging";
+import { bucketInvoicesByCurrency, type CurrencyAging } from "../lib/aging";
 
 /**
  * F2 — invoices raised on net-terms checkout, plus the aging aggregation the
@@ -174,18 +174,21 @@ export async function refreshOverdue(shopId: string, now: Date = new Date()): Pr
 export interface CompanyAgingRow {
   companyId: string;
   companyName: string;
-  outstanding: number;
-  buckets: AgingTotals;
+  /** What the company owes, one total per currency (never added across currencies). */
+  outstanding: Array<{ amount: string; currencyCode: string }>;
   onHold: boolean;
-  creditLimit: number;
+  /** The limit as stored ("0" = no limit) and its currency (null = saved before limits had one). */
+  creditLimit: string;
+  limitCurrency: string | null;
 }
 
 export interface AgingReport {
-  totals: AgingTotals;
+  /** Aging buckets per currency. */
+  totals: CurrencyAging[];
   rows: CompanyAgingRow[];
 }
 
-/** Aging report for the whole shop: shop totals + per-company breakdown. */
+/** Aging report for the whole shop: buckets per currency + per-company balances. */
 export async function getAgingReport(shopDomain: string, now: Date = new Date()): Promise<AgingReport> {
   const companies = await prisma.company.findMany({
     where: { shop: { shopifyDomain: shopDomain } },
@@ -193,37 +196,31 @@ export async function getAgingReport(shopDomain: string, now: Date = new Date())
       creditProfile: true,
       invoices: {
         where: { status: { in: ["OPEN", "OVERDUE"] } },
-        select: { amount: true, dueDate: true, status: true },
+        select: { amount: true, currency: true, dueDate: true, status: true },
       },
     },
+    orderBy: { name: "asc" },
   });
 
   const rows: CompanyAgingRow[] = [];
-  const allInvoices: Array<{ amount: number; dueDate: Date; status: string }> = [];
+  const allInvoices: Array<{ amount: string; currency: string; dueDate: Date; status: string }> = [];
 
   for (const c of companies) {
     if (c.invoices.length === 0 && !c.creditProfile) continue;
-    const invoices = c.invoices.map((i) => ({
-      amount: Number(i.amount),
-      dueDate: i.dueDate,
-      status: i.status,
-    }));
-    const buckets = bucketInvoices(invoices, now);
-    const outstanding = sumMoney(invoices.map((i) => i.amount));
+    const invoices = c.invoices.map((i) => ({ amount: i.amount.toString(), currency: i.currency, dueDate: i.dueDate, status: i.status }));
     allInvoices.push(...invoices);
     rows.push({
       companyId: c.id,
       companyName: c.name,
-      outstanding,
-      buckets,
+      outstanding: bucketInvoicesByCurrency(invoices, now).map((t) => ({ amount: t.total, currencyCode: t.currencyCode })),
       onHold: c.creditProfile?.status === "HOLD",
-      creditLimit: c.creditProfile ? Number(c.creditProfile.creditLimit) : 0,
+      creditLimit: c.creditProfile ? c.creditProfile.creditLimit.toString() : "0",
+      limitCurrency: c.creditProfile?.currency ?? null,
     });
   }
 
-  rows.sort((a, b) => b.outstanding - a.outstanding);
-  const shopTotals: AgingTotals = bucketInvoices(allInvoices, now);
-  return { totals: shopTotals, rows };
+  // Companies by name: balances in different currencies aren't ranked against each other.
+  return { totals: bucketInvoicesByCurrency(allInvoices, now), rows };
 }
 
 // --- credit summary (Phase 4) ----------------------------------------------------

@@ -975,6 +975,7 @@ model CreditProfile {
   companyId   String       @unique
   company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   creditLimit Decimal      @default(0) @db.Decimal(18, 4) // 0 = no limit enforced
+  currency    String? // the limit's currency (ISO 4217); null = saved before limits had one
   termsDays   Int          @default(30) // 7|15|30|45|60|90
   status      CreditStatus @default(ACTIVE)
   createdAt   DateTime     @default(now())

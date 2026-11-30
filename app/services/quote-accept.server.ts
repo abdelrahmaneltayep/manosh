@@ -201,9 +201,10 @@ export async function acceptAndOrder(
         );
         const decision = evaluateCredit({
           status: profile.status,
-          creditLimit: Number(profile.creditLimit),
+          creditLimit: profile.creditLimit.toString(),
+          limitCurrency: profile.currency,
           outstanding,
-          newOrderAmount: Number(previewed.total),
+          newOrder: { amount: previewed.total, currencyCode: previewed.currencyCode },
         });
         if (!decision.allowed) throw new CreditBlockedError(decision);
       }
