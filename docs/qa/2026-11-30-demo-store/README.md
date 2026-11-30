@@ -40,8 +40,8 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 | 5 Try Mannon menu | Done | Main menu: a new parent **Try Mannon** (links to the demo product) with Request a quote → demo product · Quote list → The Multi-managed Snowboard · Hidden prices → The Collection Snowboard: Liquid · Make an offer → demo product · Buyer portal → https://manosh.fly.dev/demo/buyer · See the merchant side → https://manosh.fly.dev/demo/tour. (`5-…`) |
 | 6 Announcement | Done | The announcement bar (it was hidden) is now shown with the brief's text. Saved in the theme editor. (`6-…`) |
 | 7 Languages | Not done (owner's call) | Only English is published. French and Arabic aren't. |
-| 8 Visitor test | **Blocked** | The storefront password can't be removed on a development store, and Claude doesn't type it. The owner opens a private window, enters the store password, and runs the three checks. |
-| 9 Decline test requests | Nothing to do | Claude sent no test requests. |
+| 8 Visitor test | **Done (PASS)** | Run later the same day, after the owner entered the store password. Results are in "Visitor test" below. |
+| 9 Decline test requests | Done | The visitor test's request and offer (qa+visitor20261130@example.com) were both declined in Mannon. |
 
 ### For the owner to decide
 
@@ -60,3 +60,26 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 - Navigation: the Main menu gets "Try Mannon" with 6 links.
 - Collection: Wholesale (3 products).
 - Mannon: price rule "Collection: Wholesale" added, old "Logged-out visitors" rule deleted; storefront button on; cart requests allowed.
+
+## Visitor test (step 8), 2026-11-30 evening
+
+Run as a logged-out visitor in Chrome, after the owner entered the store password. Pass mark from `docs/listing-trust.md` §7.3: from the demo product, a submitted request in under two minutes, on a phone, without installing anything.
+
+| Check | Result | Notes |
+|---|---|---|
+| Demo product page | PASS | The announcement, the Try Mannon menu (6 links), and Request a Quote, Make an offer and Add to Quote all show. |
+| Request a quote, timed | PASS, **18 s** | Email, company, quantity 12, note, then Send request. It said "Thanks — we got your request and will reply with pricing." (`8a-request-sent.jpg`). It arrived in Mannon › Requests as New. |
+| Hidden prices (Wholesale product) | PASS, with a note | The product's own price ($749.95) is hidden, and the gate shows its Request a Quote button (`8b-hidden-price.jpg`). Add to cart and Buy it now stay, because the rule hides the price only, so a visitor can still see the price in the cart. The page also shows two Request a Quote buttons (the quote block and the gate's). |
+| Quote list | PASS | Add to Quote opens the "Your quote" drawer with the product, and the floating "Quote (1)" tab stays on other pages. Not sent: one request was enough. |
+| Make an offer | PASS | 10 × $19.00 against a $21.50 list price. It said "Thanks — we got your offer and will reply by email." (`8c-offer-sent.jpg`). It arrived in Mannon › Offers ($190.00 against $215.00). |
+| Buyer portal link | PASS | /demo/buyer opens as Demo buyer, with quotes and a reorder card. |
+| See the merchant side link | PASS | /demo/tour opens at step 1 of 11. |
+| Phone width (390 px) | PASS | The buttons sit above the product title, and the request dialog fits the screen (`8d-phone-width.jpg`). |
+
+Cleaned up: the test request and offer were both declined in Mannon.
+
+### For the owner to decide
+
+- **Hidden prices still allow checkout.** To make Hidden prices look complete, edit the rule "Collection: Wholesale" so it also hides Add to cart. Note that the gate block's default Add-to-Cart selector doesn't include the theme's "Buy it now" button (`.shopify-payment-button`), so that button would stay. A code fix could add it to the default.
+- **Two Request a Quote buttons on Wholesale products.** That's cosmetic: the gate's call to action plus the product page's quote block. Either change the gate's button text in the theme editor, or leave it.
+- The offer confirmation says "will reply by email", while Mannon's email sending is off. The merchant still replies, by copying the message from Mannon.
