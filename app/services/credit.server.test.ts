@@ -56,3 +56,10 @@ describe("validateCreditProfile", () => {
     expect(validateCreditProfile({ creditLimit: -1, termsDays: 30, status: "ACTIVE" }).ok).toBe(false);
   });
 });
+
+describe("evaluateCredit exact comparison", () => {
+  it("does not block when the float sum would drift past the limit", () => {
+    const d = evaluateCredit({ status: "ACTIVE", creditLimit: 0.3, outstanding: 0.1, newOrderAmount: 0.2 });
+    expect(d.allowed).toBe(true);
+  });
+});

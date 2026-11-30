@@ -2,7 +2,7 @@ import type { Invoice } from "@prisma/client";
 import { sumRevenue } from "./dashboard.server";
 import prisma from "../db.server";
 import { appendEvent } from "./events.server";
-import { agingBucket, bucketInvoices, type AgingTotals } from "../lib/aging";
+import { bucketInvoices, sumMoney, type AgingTotals } from "../lib/aging";
 
 /**
  * F2 — invoices raised on net-terms checkout, plus the aging aggregation the
@@ -199,7 +199,7 @@ export async function getAgingReport(shopDomain: string, now: Date = new Date())
   });
 
   const rows: CompanyAgingRow[] = [];
-  const shopTotals: AgingTotals = { current: 0, "1-30": 0, "31-60": 0, "60+": 0 };
+  const allInvoices: Array<{ amount: number; dueDate: Date; status: string }> = [];
 
   for (const c of companies) {
     if (c.invoices.length === 0 && !c.creditProfile) continue;
@@ -209,8 +209,8 @@ export async function getAgingReport(shopDomain: string, now: Date = new Date())
       status: i.status,
     }));
     const buckets = bucketInvoices(invoices, now);
-    const outstanding = invoices.reduce((s, i) => s + i.amount, 0);
-    for (const inv of invoices) shopTotals[agingBucket(inv.dueDate, now)] += inv.amount;
+    const outstanding = sumMoney(invoices.map((i) => i.amount));
+    allInvoices.push(...invoices);
     rows.push({
       companyId: c.id,
       companyName: c.name,
@@ -222,6 +222,7 @@ export async function getAgingReport(shopDomain: string, now: Date = new Date())
   }
 
   rows.sort((a, b) => b.outstanding - a.outstanding);
+  const shopTotals: AgingTotals = bucketInvoices(allInvoices, now);
   return { totals: shopTotals, rows };
 }
 

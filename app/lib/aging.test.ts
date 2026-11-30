@@ -54,3 +54,22 @@ describe("bucketInvoices", () => {
     expect(totalOutstanding(totals)).toBe(350);
   });
 });
+
+describe("exact money sums", () => {
+  it("adds without float drift", async () => {
+    const { sumMoney } = await import("./aging");
+    expect(sumMoney([0.1, 0.2])).toBe(0.3);
+    expect(sumMoney(["1234.5678", "0.0001", 0.1, 0.2])).toBe(1234.8679);
+  });
+  it("buckets add exactly", () => {
+    const t = bucketInvoices(
+      [
+        { amount: 0.1, dueDate: "2026-12-31", status: "OPEN" },
+        { amount: 0.2, dueDate: "2026-12-31", status: "OPEN" },
+      ],
+      "2026-01-01",
+    );
+    expect(t.current).toBe(0.3);
+    expect(totalOutstanding(t)).toBe(0.3);
+  });
+});

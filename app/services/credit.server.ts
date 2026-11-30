@@ -1,5 +1,6 @@
 import type { CreditProfile } from "@prisma/client";
 import prisma from "../db.server";
+import { fromMoneyUnits, sumMoney, toMoneyUnits } from "../lib/aging";
 
 /**
  * F2 — credit profiles + the credit check. The check itself is a pure function
@@ -32,8 +33,10 @@ export function evaluateCredit(input: CreditCheckInput): CreditDecision {
   if (input.status === "HOLD") return { allowed: false, reason: "on-hold" };
   const limit = input.creditLimit;
   if (!Number.isFinite(limit) || limit <= 0) return { allowed: true, reason: "ok" };
-  const projected = input.outstanding + input.newOrderAmount;
-  if (projected > limit) {
+  // Compared in whole ten-thousandths so the decision is exact, not float.
+  const projectedUnits = toMoneyUnits(input.outstanding) + toMoneyUnits(input.newOrderAmount);
+  const projected = fromMoneyUnits(projectedUnits);
+  if (projectedUnits > toMoneyUnits(limit)) {
     return { allowed: false, reason: "over-limit", outstanding: input.outstanding, limit, projected };
   }
   return { allowed: true, reason: "ok" };
@@ -67,7 +70,7 @@ export async function outstandingForCompany(
     where: { companyId, status: { in: ["OPEN", "OVERDUE"] }, ...quoteScope },
     select: { amount: true },
   });
-  return rows.reduce((sum, r) => sum + Number(r.amount), 0);
+  return sumMoney(rows.map((r) => r.amount.toString()));
 }
 
 export async function getCreditProfile(companyId: string): Promise<CreditProfile | null> {
