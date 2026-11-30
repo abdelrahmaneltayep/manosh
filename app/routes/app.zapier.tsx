@@ -9,13 +9,14 @@ import { SectionTabs } from "../components/SectionTabs";
 import { ConfirmAction } from "../components/ConfirmAction";
 import { CopyPanel } from "../components/CopyPanel";
 import { featureAvailable, lockedMessage, minimumPlanName, shopPlanHandle } from "../lib/plan-features";
-import { ZAPIER_TRIGGERS, MAX_API_KEYS } from "../lib/zapier";
+import { ZAPIER_ENABLED, ZAPIER_TRIGGERS, MAX_API_KEYS } from "../lib/zapier";
 import { formatDateTime } from "../lib/format";
 import { createApiKey, listApiKeys, revokeApiKey } from "../services/zapier.server";
 
 /** Settings › Integrations › Zapier: make a key, paste it into Zapier, pick a trigger. */
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  if (!ZAPIER_ENABLED()) throw new Response("Not found", { status: 404 });
   const shop = await prisma.shop.findUnique({ where: { shopifyDomain: session.shop }, select: { plan: true, legacyPlan: true } });
   return {
     unlocked: featureAvailable("zapier", shopPlanHandle(shop)),
@@ -30,6 +31,7 @@ type ActionResult = { ok: true; message: string; key?: string } | { ok: false; e
 
 export const action = async ({ request }: ActionFunctionArgs): Promise<ActionResult> => {
   const { session } = await authenticate.admin(request);
+  if (!ZAPIER_ENABLED()) throw new Response("Not found", { status: 404 });
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   if (intent === "create") {

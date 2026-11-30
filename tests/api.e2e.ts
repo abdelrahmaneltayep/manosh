@@ -69,7 +69,14 @@ describe("public API", { tags: ["smoke", "api"] }, () => {
     }
   });
 
-  test("/api/zapier refuses a missing or unknown key and never caches", async ({ app }) => {
+  test("/api/zapier is off by default, and refuses a missing or unknown key when on", async ({ app }) => {
+    // Zapier is off for now (MANNON_FF_ZAPIER unset): every Zapier endpoint answers 404.
+    const off = await fetch(new URL("/api/zapier/me", app.baseUrl));
+    if (off.status === 404) {
+      expect((await fetch(new URL("/api/zapier/triggers/new_quote", app.baseUrl))).status).toBe(404);
+      expect((await fetch(new URL("/api/zapier/me", app.baseUrl), { method: "POST" })).status).toBe(404);
+      return;
+    }
     for (const path of ["/api/zapier/me", "/api/zapier/triggers/new_quote"]) {
       const none = await fetch(new URL(path, app.baseUrl));
       expect(none.status).toBe(401);

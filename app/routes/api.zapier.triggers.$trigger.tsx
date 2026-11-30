@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "@remix-run/node";
-import { apiKeyFrom, triggerByKey } from "../lib/zapier";
+import { ZAPIER_ENABLED, apiKeyFrom, triggerByKey } from "../lib/zapier";
 import { authenticateApiKey, triggerFeed } from "../services/zapier.server";
 
 /**
@@ -11,6 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
+  if (!ZAPIER_ENABLED()) return json({ error: "Not found." }, 404);
   const auth = await authenticateApiKey(apiKeyFrom(request.headers));
   if (!auth.ok) return json({ error: auth.error }, auth.status);
   const trigger = triggerByKey(params.trigger);
@@ -18,4 +19,4 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   return json(await triggerFeed(auth.shop, trigger));
 };
 
-export const action = () => json({ error: "Use GET." }, 405);
+export const action = () => (ZAPIER_ENABLED() ? json({ error: "Use GET." }, 405) : json({ error: "Not found." }, 404));

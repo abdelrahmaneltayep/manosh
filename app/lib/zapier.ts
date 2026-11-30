@@ -2,6 +2,9 @@
 // asks Mannon every few minutes for the newest items and starts a Zap for each
 // one it hasn't seen (it remembers the `id`). Pure and client-safe.
 
+/** Zapier is off for now (owner decision, 30 Nov 2026): the code stays; MANNON_FF_ZAPIER=true turns it on. */
+export const ZAPIER_ENABLED = (env: Record<string, string | undefined> = process.env) => env.MANNON_FF_ZAPIER === "true";
+
 export type ZapierTriggerKey = "new_quote" | "quote_sent" | "quote_ordered";
 
 export interface ZapierTrigger {

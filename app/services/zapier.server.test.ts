@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "../db.server";
-import { apiKeyFrom, triggerByKey } from "../lib/zapier";
+import { ZAPIER_ENABLED, apiKeyFrom, triggerByKey } from "../lib/zapier";
 import { authenticateApiKey, createApiKey, listApiKeys, revokeApiKey, triggerFeed } from "./zapier.server";
 import { appendEvent } from "./events.server";
 
@@ -13,6 +13,11 @@ describe("reading the key from a request", () => {
     expect(apiKeyFrom(new Headers({ authorization: "Bearer mnn_xyz" }))).toBe("mnn_xyz");
     expect(apiKeyFrom(new Headers({ authorization: "Basic abc" }))).toBeNull();
     expect(apiKeyFrom(new Headers())).toBeNull();
+  });
+  it("is off unless MANNON_FF_ZAPIER=true", () => {
+    expect(ZAPIER_ENABLED({})).toBe(false);
+    expect(ZAPIER_ENABLED({ MANNON_FF_ZAPIER: "1" })).toBe(false);
+    expect(ZAPIER_ENABLED({ MANNON_FF_ZAPIER: "true" })).toBe(true);
   });
   it("knows its three triggers", () => {
     expect(triggerByKey("new_quote")?.eventTypes).toEqual(["QUOTE_SUBMITTED"]);

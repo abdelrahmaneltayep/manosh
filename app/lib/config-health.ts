@@ -67,6 +67,7 @@ export const OPTIONAL_INTEGRATIONS = [
 // Feature flags → the feature they gate.
 export const FEATURE_FLAGS: Array<{ flag: string; feature: string }> = [
   { flag: "MANNON_FF_EMAIL", feature: "Email through Postmark (off for now)" },
+  { flag: "MANNON_FF_ZAPIER", feature: "Zapier (off for now)" },
   { flag: "MANNON_FF_AI_QUOTE", feature: "F1 AI Quote Assistant" },
   { flag: "MANNON_FF_CREDIT", feature: "F2 Net terms + credit" },
   { flag: "MANNON_FF_PRICELISTS", feature: "F3 Price lists" },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { integrationRows, type IntegrationInput } from "./integrations";
 
-const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true, email: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null, zapierKeys: 0 };
+const base: IntegrationInput = { plan: "free", flags: { erp: true, accounting: true, email: true, zapier: true }, emailConnected: false, claudeEnabled: true, accounting: null, erp: null, zapierKeys: 0 };
 
 describe("Settings › Integrations rows", () => {
   it("one row per integration, each with its plan", () => {
@@ -26,6 +26,10 @@ describe("Settings › Integrations rows", () => {
     expect(rows.find((r) => r.id === "erp")).toMatchObject({ status: "Paused", tone: "warning", action: { content: "Manage" } });
   });
 
+  it("leaves out Zapier while it's switched off (for now)", () => {
+    expect(integrationRows({ ...base, flags: { ...base.flags, zapier: false } }).map((r) => r.id)).toEqual(["email", "claude", "accounting", "erp"]);
+  });
+
   it("Zapier keys kept below Scale read Paused", () => {
     expect(integrationRows({ ...base, plan: "growth", zapierKeys: 2 }).find((r) => r.id === "zapier")).toMatchObject({ status: "Paused", tone: "warning", action: { content: "Manage", url: "/app/zapier" } });
   });
@@ -35,6 +39,6 @@ describe("Settings › Integrations rows", () => {
   });
 
   it("leaves out integrations switched off in this app", () => {
-    expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true } }).map((r) => r.id)).toEqual(["email", "claude", "zapier"]);
+    expect(integrationRows({ ...base, flags: { erp: false, accounting: false, email: true, zapier: false } }).map((r) => r.id)).toEqual(["email", "claude"]);
   });
 });

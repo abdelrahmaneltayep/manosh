@@ -5,7 +5,7 @@ import type { PlanHandle } from "./billing-v3";
 
 export interface IntegrationInput {
   plan: PlanHandle;
-  flags: { erp: boolean; accounting: boolean; email: boolean };
+  flags: { erp: boolean; accounting: boolean; email: boolean; zapier: boolean };
   emailConnected: boolean;
   claudeEnabled: boolean;
   accounting: { provider: string; status: string } | null;
@@ -66,8 +66,9 @@ export function integrationRows(i: IntegrationInput): IntegrationRow[] {
       action: { content: i.accounting ? "Manage" : a.allowed ? "Connect" : "Learn more", url: "/app/accounting" },
     });
   }
+  // Zapier is off for now; its row returns with MANNON_FF_ZAPIER.
   const z = gated("zapier", i.plan);
-  rows.push({
+  if (i.flags.zapier) rows.push({
     id: "zapier",
     name: "Zapier",
     what: "Starts a Zap when a quote comes in, is sent or is ordered: a spreadsheet row, a Slack message, a CRM deal.",
