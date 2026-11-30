@@ -85,7 +85,7 @@ rebuilds what Shopify owns.
 | Pricing and catalog | Price lists, volume breaks, custom catalogs, catalog sharing, price rules, order rules (minimums, pack sizes) | Starter and up, limits by plan |
 | Buyers | Companies and buyers read from Shopify, wholesale applications, sales reps (each with a discount limit; a bigger discount waits for the owner), credit | Reps: Scale |
 | Analytics | Quote metrics, win rate, pipeline | Basic: Starter. Full: Growth |
-| Integrations | Accounting sync (QuickBooks, Xero), ERP export, Zapier (API keys, three triggers) | Scale |
+| Integrations | Accounting sync (QuickBooks, Xero), ERP export. Zapier (API keys, three triggers) is built but off for now | Scale |
 | White-label and agency | Branded buyer portal, agency organisations | Scale |
 
 Full specs: `docs/prd.md`, and one file per feature in `docs/` (for example
@@ -226,7 +226,7 @@ Names only; values live in Fly secrets and must never be printed or committed.
 | Email | Off for now. Turned on by `MANNON_FF_EMAIL=true` plus `MANNON_MAIL_FROM` and `POSTMARK_SERVER_TOKEN` (secret); optional `POSTMARK_MESSAGE_STREAM` (see section 11, gap 1) |
 | Integrations | `QBO_CLIENT_ID`, `QBO_CLIENT_SECRET`, `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `MANNON_ENCRYPTION_KEY`, `MANNON_VAPID_PUBLIC_KEY`, `MANNON_VAPID_PRIVATE_KEY` |
 | Monitoring | `SENTRY_DSN`, `POSTHOG_API_KEY`, `POSTHOG_HOST` |
-| Other | `MANNON_DEMO_SHOP`, `MANNON_MERCHANT_ALERT_EMAIL`, `SHOPIFY_APP_HANDLE`, `MANNON_ZAPIER_INVITE_URL` (optional, not secret: the Mannon app's link in Zapier once published) |
+| Other | `MANNON_DEMO_SHOP`, `MANNON_MERCHANT_ALERT_EMAIL`, `SHOPIFY_APP_HANDLE`, `MANNON_FF_ZAPIER` (Zapier, off for now), `MANNON_ZAPIER_INVITE_URL` (optional, not secret: the Mannon app's link in Zapier once published) |
 
 **Feature flags** (`MANNON_FF_*`): every feature flag is set to `"true"` in `fly.toml`,
 including `MANNON_FF_PLAN_V3`. `MANNON_FF_DISCOVERY` is deliberately unset. A route
@@ -413,9 +413,12 @@ Lessons that still apply:
    promotional video; search terms exceed Shopify's limit of five; no Arabic or French
    listing translation yet.
 10. **The lead list is unverified** (section 12).
-11. **Mannon's Zapier app isn't published.** The app, keys and trigger feeds are built
-    and checked against Zapier's schema and test harness (`integrations/zapier/README.md`);
-    the owner pushes it from a Zapier developer account and sets `MANNON_ZAPIER_INVITE_URL`.
+11. **Zapier is off for now (owner decision, 30 Nov 2026).** The app, keys and trigger
+    feeds are built and checked against Zapier's schema and test harness
+    (`integrations/zapier/README.md`), but run only with `MANNON_FF_ZAPIER=true`. While
+    off, the Integrations row and the Zapier page are hidden and `/api/zapier/*` answers
+    404. To turn it on later: push the Zapier app, set `MANNON_FF_ZAPIER=true` and
+    `MANNON_ZAPIER_INVITE_URL`, and deploy.
 12. **Storefront languages cover the widgets' own text only.** The theme blocks and
     scripts read English, French, Spanish, German, Arabic and Brazilian Portuguese from
     `extensions/quote-widget/locales` (other languages fall back to English; a button

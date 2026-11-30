@@ -2,7 +2,8 @@
 
 Mannon's app for Zapier: three read-only polling triggers, so a store can start a
 Zap when a quote comes in, is sent, or is ordered. Built with the Zapier Platform
-CLI (`zapier-platform-core` 19.3.0). It is **not published yet**: the owner pushes it
+CLI (`zapier-platform-core` 19.3.0). Mannon's side is **off for now** (owner decision, 30 Nov 2026): it runs only with
+`MANNON_FF_ZAPIER=true`. The Zapier app is **not published yet**: the owner pushes it
 from a Zapier developer account (steps below). Nothing here runs inside the Shopify app.
 
 | Trigger | Starts when | Mannon event |
@@ -40,8 +41,9 @@ test harness against a running Mannon.
 2. In this folder: `zapier register "Mannon"` (once), then `zapier push`.
 3. In Zapier's developer platform, invite testers (or start the public listing
    review) and copy the invite link.
-4. Set it on Fly so Mannon's Zapier page shows an "Open Mannon in Zapier" button:
-   `MANNON_ZAPIER_INVITE_URL` (not a secret).
+4. Set `MANNON_FF_ZAPIER = "true"` in `fly.toml` and the link on Fly so Mannon's
+   Zapier page shows an "Open Mannon in Zapier" button: `MANNON_ZAPIER_INVITE_URL`
+   (not a secret). Deploy.
 
 `MANNON_BASE_URL` defaults to `https://manosh.fly.dev`; set it as a Zapier
 environment variable (`zapier env:set`) if the app moves.

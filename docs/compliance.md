@@ -82,7 +82,7 @@ Notes:
 - **Event payloads carry no PII** (ids + numbers only), so the Event stream is safe to retain for
   analytics within the shop's lifetime and is erased on `shop/redact`.
 
-## Zapier (Phase 5)
+## Zapier (Phase 5, off for now: runs only with `MANNON_FF_ZAPIER=true`)
 
 - A store connects Zapier with an API key it makes in Mannon (Scale plan). Only the
   key's sha256 is stored (`ApiKey.keyHash`); the key is shown once. Keys are revoked by

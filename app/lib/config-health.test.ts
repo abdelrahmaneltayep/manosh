@@ -51,9 +51,9 @@ describe("summarizeConfigHealth", () => {
     expect(json).not.toContain("manosh.fly.dev");
   });
 
-  it("covers all 6 required vars and all 21 feature flags", () => {
+  it("covers all 6 required vars and all 22 feature flags", () => {
     expect(CORE_REQUIRED).toHaveLength(6);
-    expect(FEATURE_FLAGS).toHaveLength(21);
+    expect(FEATURE_FLAGS).toHaveLength(22);
     const h = summarizeConfigHealth({ ...FULL, MANNON_FF_AI_QUOTE: "true" });
     expect(h.flags.find((f) => f.flag === "MANNON_FF_AI_QUOTE")?.on).toBe(true);
     expect(h.flags.find((f) => f.flag === "MANNON_FF_WHITE_LABEL")?.on).toBe(false);
