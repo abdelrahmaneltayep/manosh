@@ -338,6 +338,11 @@ the **AI Quote Assistant** (AI counter-offers).
 
 ---
 
+## Demo store, reviews and the badge
+
+See `docs/listing-trust.md`: the demo store URL and its instruction text, how reviews
+are asked for and answered, and the Built for Shopify gates.
+
 ## URLs
 
 - **App URL:** `https://mannon.app` (set to the deployed `application_url`)

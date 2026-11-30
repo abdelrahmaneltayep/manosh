@@ -546,6 +546,28 @@ export async function sweepDemoBuyers(companyId: string, now: Date = new Date())
   return res.count;
 }
 
+/** Storefront test requests on the demo store are kept this long (listing demo, 7.3). */
+export const DEMO_STOREFRONT_TTL_DAYS = 7;
+
+/**
+ * Clear what visitors leave on the demo store from the App Store listing:
+ * storefront quote requests (their files go with them) and Make an Offer offers
+ * older than a week. Only ever on MANNON_DEMO_SHOP; a real store is never touched.
+ */
+export async function sweepDemoStorefront(now: Date = new Date()): Promise<{ requests: number; offers: number }> {
+  const domain = demoShopDomain();
+  if (!domain) return { requests: 0, offers: 0 };
+  const shop = await prisma.shop.findUnique({ where: { shopifyDomain: domain }, select: { id: true } });
+  if (!shop) return { requests: 0, offers: 0 };
+  const cutoff = new Date(now.getTime() - DEMO_STOREFRONT_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const [requests, offers] = await Promise.all([
+    // Requests already turned into quotes stay: their files now belong to the quote.
+    prisma.quoteRequest.deleteMany({ where: { shopId: shop.id, createdAt: { lt: cutoff }, convertedQuoteId: null } }),
+    prisma.offer.deleteMany({ where: { shopId: shop.id, createdAt: { lt: cutoff } } }),
+  ]);
+  return { requests: requests.count, offers: offers.count };
+}
+
 async function defaultAdminFor(shopDomain: string): Promise<AdminGraphql> {
   const { unauthenticated } = await import("../shopify.server");
   const { admin } = await unauthenticated.admin(shopDomain);

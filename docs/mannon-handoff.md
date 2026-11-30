@@ -338,7 +338,9 @@ rejects Admin API calls from networks not on the list with a 403.
 
 The app asks for reviews through App Bridge's Reviews API (`shopify.reviews.request()`)
 from an effect on Home, once a quote has become an order. There is no review button
-or link. Never offer anything for a review and never ask for a positive one.
+or link. Never offer anything for a review and never ask for a positive one. Reply to
+every review within two working days; the demo store setup and the Built for Shopify
+gates are in `docs/listing-trust.md`.
 
 ### 9.6 Monitoring
 

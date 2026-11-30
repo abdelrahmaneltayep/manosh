@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { expireQuotesDue } from "../services/quote.server";
+import { sweepDemoStorefront } from "../services/demo.server";
 
 /**
  * F1 — quote expiry sweep. Hit on a schedule (hourly is plenty):
@@ -26,7 +27,9 @@ async function run(request: Request): Promise<Response> {
 
   const now = new Date();
   const expired = await expireQuotesDue({ now });
-  return json({ ok: true, ranAt: now.toISOString(), expired });
+  // The listing's demo store: clear week-old visitor requests and offers (MANNON_DEMO_SHOP only).
+  const demo = await sweepDemoStorefront(now);
+  return json({ ok: true, ranAt: now.toISOString(), expired, demo });
 }
 
 // Accept POST (preferred) and GET (some schedulers only do GET) — both require
