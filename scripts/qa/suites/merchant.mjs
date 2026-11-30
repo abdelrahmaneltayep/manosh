@@ -101,13 +101,13 @@ export async function merchant(rec, ctx) {
     ctx.quotePath = quotePath;
     const needQuote = (id, name, meta) => rec.blocked(id, name, meta, "no quote to work on (M2 and the fallback found none)");
 
-    // M3–M6 — the quote: Shopify totals, recalculate, Draft with Claude, Send counter
+    // M3–M6 — the quote: Shopify totals (Payment card), Recalculate, Draft with Claude, Send quote
     if (quotePath) {
       let f = await openApp(page, app, quotePath.replace(/^\/app/, "/app"));
-      await rec.tc("M3", "Quote: Totals from Shopify", { action: "read the Totals from Shopify card", expected: "Subtotal, Tax, Total and 'Calculated by Shopify'" }, async () => {
-        await f.getByText("Totals from Shopify").first().waitFor({ timeout: 20000 });
+      await rec.tc("M3", "Quote: totals from Shopify", { action: "read the Payment card", expected: "Subtotal, Total and 'Calculated by Shopify'" }, async () => {
+        await f.getByText(/Calculated by Shopify|Totals unavailable/).first().waitFor({ timeout: 20000 });
         const t = await textOf(f);
-        const unavailable = t.match(/Totals unavailable\s*(Shopify can[’']t price this quote yet\.[^]*?try again\.)/);
+        const unavailable = t.match(/Totals unavailable\s*([^\n]+)/);
         if (unavailable) {
           ctx.unpriceable = unavailable[1];
           // The app looked the buyer up in Shopify (Customers → Companies) and
@@ -120,15 +120,15 @@ export async function merchant(rec, ctx) {
         return { actual: `card present; buyer ${email || "unknown"}`, evidence: await rec.shot(page, "quote-totals") };
       }, fail);
 
-      await rec.tc("M4", "Quote: change a price → Recalculate with these prices", { action: "lower the first unit price by 5%, click Recalculate with these prices", expected: "totals update; 'Not saved until you send the counter'" }, async () => {
+      await rec.tc("M4", "Quote: change a price → Recalculate", { action: "lower the first unit price by 5%, click Recalculate", expected: "totals update; 'Not saved until you send'" }, async () => {
         if (ctx.unpriceable) return { status: "BLOCKED", actual: `Shopify can't price this quote (M3): ${ctx.unpriceable}` };
         const price = f.getByLabel("Unit price").first();
         if (!(await price.count())) return { status: "SKIP", actual: "no editable unit price on this quote (already countered?)" };
         const v = parseFloat(((await price.inputValue()) || "0").replace(/[^0-9.]/g, ""));
         if (!(v > 0)) return { status: "SKIP", actual: "unit price is empty" };
         await price.fill((Math.round(v * 0.95 * 100) / 100).toFixed(2));
-        await f.getByRole("button", { name: "Recalculate with these prices" }).click();
-        await f.getByText(/Not saved until you send the counter/).first().waitFor({ timeout: 30000 });
+        await f.getByRole("button", { name: "Recalculate", exact: true }).click();
+        await f.getByText(/Not saved until you send/).first().waitFor({ timeout: 30000 });
         return { actual: `${v} → ${(v * 0.95).toFixed(2)}; Shopify recalculated`, evidence: await rec.shot(page, "quote-recalculated") };
       }, fail);
 
@@ -155,37 +155,38 @@ export async function merchant(rec, ctx) {
         }, fail);
       } else rec.skip("M5", "Quote: ✦ Draft all lines with Claude", { action: "—", expected: "—" }, "--no-ai");
 
-      await rec.tc("M6", "Quote: Send counter", { action: "click Send counter", expected: "'Counter sent to the buyer'; status Countered" }, async () => {
-        const send = f.getByRole("button", { name: "Send counter" }).first();
+      await rec.tc("M6", "Quote: Send quote", { action: "click Send quote", expected: "'Quote sent to …' (email on) or 'Counter saved' with the buyer's link to copy (email off)" }, async () => {
+        const send = f.getByRole("button", { name: /^Send (quote|counter)$/ }).first();
         if (!(await send.count())) {
           const t = await textOf(f);
-          if (/Countered|Ordered/.test(t)) return { status: "INFO", actual: "already countered or ordered" };
-          throw new Error("no Send counter button");
+          if (/Countered|Waiting on buyer|Sent|Ordered/.test(t)) return { status: "INFO", actual: "already sent or ordered" };
+          throw new Error("no Send quote button");
         }
         await send.click();
-        await f.getByText("Counter sent to the buyer").first().waitFor({ timeout: 30000 });
-        rec.created.push(`Counter sent on ${quotePath}`);
-        return { actual: "Counter sent to the buyer", evidence: await rec.shot(page, "counter-sent") };
+        const done = f.getByText(/Quote sent to|Counter saved/).first();
+        await done.waitFor({ timeout: 30000 });
+        rec.created.push(`Quote sent on ${quotePath}`);
+        return { actual: ((await done.textContent()) || "").trim().slice(0, 80), evidence: await rec.shot(page, "counter-sent") };
       }, fail);
     } else {
-      for (const [id, name] of [["M3", "Quote: Totals from Shopify"], ["M4", "Quote: Recalculate"], ["M5", "Quote: Draft with Claude"], ["M6", "Quote: Send counter"]]) needQuote(id, name, { action: "—", expected: "—" });
+      for (const [id, name] of [["M3", "Quote: totals from Shopify"], ["M4", "Quote: Recalculate"], ["M5", "Quote: Draft with Claude"], ["M6", "Quote: Send quote"]]) needQuote(id, name, { action: "—", expected: "—" });
     }
 
-    // M7 — Buyers → Generate link for that buyer
+    // M7 — Buyers → Copy sign-in link for that buyer
     const who = ctx.buyerEmail || ctx.email;
     if (who) {
-      await rec.tc("M7", "Buyers: Generate link for the quote's buyer", { action: `Buyers → row with ${who} → Generate link`, expected: "'Magic link ready to send' with a /portal/auth?token= link" }, async () => {
+      await rec.tc("M7", "Buyers: Copy sign-in link for the quote's buyer", { action: `Buyers → row with ${who} → Copy sign-in link`, expected: "'Sign-in link ready' with a /portal/auth?token= link" }, async () => {
         const f = await openApp(page, app, "/app/buyers");
-        const row = await rowWith(f, who, "Generate link");
-        if (!row) throw new Error(`no Buyers row for ${who} with Generate link`);
-        await row.getByRole("button", { name: "Generate link" }).click();
-        await f.getByText("Magic link ready to send").waitFor({ timeout: 20000 });
-        const link = ((await f.locator("code").first().textContent()) || "").trim();
+        const button = f.getByRole("button", { name: `Copy a sign-in link for ${who}` }).first();
+        if (!(await button.count())) throw new Error(`no Buyers row for ${who} with Copy sign-in link`);
+        await button.click();
+        await f.getByText("Sign-in link ready").waitFor({ timeout: 20000 });
+        const link = ((await f.getByText(/\/portal\/auth\?token=/).first().textContent()) || "").trim();
         if (!/\/portal\/auth\?token=/.test(link)) throw new Error(`unexpected link "${link.slice(0, 60)}"`);
         ctx.magicLink = link;
         return { actual: `${link.replace(/token=.*/, "token=…")} (single use, expires)`, evidence: await rec.shot(page, "magic-link") };
       }, fail);
-    } else rec.blocked("M7", "Buyers: Generate link", { action: "—", expected: "—" }, "no buyer email from the quote");
+    } else rec.blocked("M7", "Buyers: Copy sign-in link", { action: "—", expected: "—" }, "no buyer email from the quote");
 
     // M8 — this run's offer → Send counter
     if (ctx.email && ctx.offerSent) {
@@ -320,7 +321,7 @@ export async function merchant(rec, ctx) {
     }, fail);
 
     // M14 — the app shows the plan Shopify holds, and none when Shopify holds none (review 1.2.2)
-    await rec.tc("M14", "Plan shown matches Shopify: no plan selected → none marked Current (review 1.2.2)", { action: "Local: Shopify reports no subscription (a fresh install) → Pricing plans, Settings; then Shopify reports Growth → Home (as Shopify's welcome link) → Pricing plans. Live: read which plan the app marks Current", expected: "with no subscription: 'You haven't chosen a plan yet', no Current badge, four Choose buttons, Settings says 'No plan selected'; after approval: Growth is Current" }, async () => {
+    await rec.tc("M14", "Plan shown matches Shopify: no plan selected → none marked Current (review 1.2.2)", { action: "Local: Shopify reports no subscription (a fresh install) → Plan; then Shopify reports Growth → Home (as Shopify's welcome link) → Pricing plans. Live: read which plan the app marks Current", expected: "with no subscription: 'You haven't chosen a plan yet', no Current badge, four Choose buttons; after approval: Growth is Current" }, async () => {
       const currentCount = (f) => f.getByRole("button", { name: "Current plan", exact: true }).count();
       if (!app.local) {
         const f = await openApp(page, app, "/app/plans");
@@ -340,8 +341,7 @@ export async function merchant(rec, ctx) {
         if (await currentCount(f)) throw new Error("no subscription, but a plan is marked Current (the 1.2.2 bug)");
         for (const n of ["Choose Free", "Choose Starter", "Choose Growth", "Choose Scale"]) if (!(await f.getByRole("button", { name: n, exact: true }).count())) throw new Error(`no "${n}" button`);
         const ev = await rec.shot(page, "plan-none");
-        f = await openApp(page, app, "/app/settings");
-        if (!/No plan selected/.test(await textOf(f))) throw new Error("Settings does not say 'No plan selected'");
+        // The plan lives on Settings › Plan (/app/plans) since slice 11; Settings › General no longer shows it.
         billing.plan = "Growth"; // the merchant approves Growth on Shopify's page…
         f = await openApp(page, app, "/app?plan_handle=growth"); // …and Shopify returns them to Home
         if (ERROR_TEXT.test(await textOf(f))) throw new Error("Home shows an error after the plan was approved");
@@ -350,7 +350,7 @@ export async function merchant(rec, ctx) {
         if (/haven['’]t chosen a plan yet/i.test(t) || (await currentCount(f)) !== 1) throw new Error("Growth approved in Shopify, but the app does not mark exactly one plan Current");
         const card = await f.getByRole("button", { name: "Current plan", exact: true }).locator("xpath=ancestor::*[.//h2][1]").innerText();
         if (!/^Growth/.test(card.trim())) throw new Error(`the Current plan card is not Growth: ${card.slice(0, 40)}`);
-        return { actual: "no subscription → banner, no Current badge, four Choose buttons, Settings 'No plan selected'; Growth approved → Growth is Current", evidence: ev };
+        return { actual: "no subscription → banner, no Current badge, four Choose buttons; Growth approved → Growth is Current", evidence: ev };
       } finally {
         billing.plan = before;
         await openApp(page, app, "/app/plans").catch(() => {}); // re-sync the stored plan for the suites that follow

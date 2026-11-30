@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
-import { Page, Card, BlockStack, InlineStack, Text, Badge, ResourceList, ResourceItem, Banner, TextField, Button } from "@shopify/polaris";
+import { useActionData, useLoaderData, useNavigation, useSubmit } from "@remix-run/react";
+import { Page, Card, BlockStack, InlineStack, Text, Badge, ResourceList, ResourceItem, Banner, TextField } from "@shopify/polaris";
 import prisma from "../db.server";
 import { ensureAlertEmails, parseAlertEmails } from "../services/merchant-alerts.server";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { getEmailTemplates } from "../services/settings.server";
 import { SectionTabs } from "../components/SectionTabs";
+import { ContextualSaveBar } from "../components/ContextualSaveBar";
 import { TEMPLATE_GROUPS, TEMPLATE_INFO } from "../lib/notification-templates";
 import { emailCopy } from "../lib/email-delivery";
 import { useEmailDelivery } from "../lib/use-email-delivery";
@@ -47,14 +48,25 @@ export default function Notifications() {
   const { customized, alertEmails, sender } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const [alerts, setAlerts] = useState(alertEmails.join(", "));
-  useEffect(() => setAlerts(alertEmails.join(", ")), [alertEmails]);
+  const submit = useSubmit();
+  const savedAlerts = alertEmails.join(", ");
+  const [alerts, setAlerts] = useState(savedAlerts);
+  useEffect(() => setAlerts(savedAlerts), [savedAlerts]);
+  const saveAlerts = () => submit({ intent: "alert-emails", alertEmails: alerts }, { method: "post" });
   const edited = new Set(customized);
   const emailDelivery = useEmailDelivery();
   const copy = emailCopy(emailDelivery);
   return (
     <Page>
       <TitleBar title="Notifications" />
+      {/* The alert addresses save through Shopify's save bar, like other settings (F5). */}
+      <ContextualSaveBar
+        id="notifications-save-bar"
+        dirty={alerts.trim() !== savedAlerts}
+        saving={navigation.state === "submitting"}
+        onSave={saveAlerts}
+        onDiscard={() => setAlerts(savedAlerts)}
+      />
       <SectionTabs active="notifications" />
       <BlockStack gap="400">
         {actionData && !actionData.ok && <Banner tone="critical" title="Couldn’t save"><p>{actionData.error}</p></Banner>}
@@ -73,29 +85,23 @@ export default function Notifications() {
           </Card>
         )}
         <Card>
-          <Form method="post">
-            <input type="hidden" name="intent" value="alert-emails" />
-            <BlockStack gap="300">
-              <BlockStack gap="100">
-                <Text as="h2" variant="headingMd">Your alerts</Text>
-                <Text as="p" tone="subdued" variant="bodySm">
-                  Where Mannon tells you about new quote requests, access requests and sync problems. It
-                  starts with your store’s contact email from Shopify.
-                </Text>
-              </BlockStack>
-              <TextField
-                label="Send alerts to"
-                name="alertEmails"
-                value={alerts}
-                onChange={setAlerts}
-                autoComplete="email"
-                helpText="One or more addresses, separated by commas."
-              />
-              <InlineStack>
-                <Button submit loading={navigation.state === "submitting"}>Save addresses</Button>
-              </InlineStack>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingMd">Your alerts</Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                Where Mannon tells you about new quote requests, access requests and sync problems. It
+                starts with your store’s contact email from Shopify.
+              </Text>
             </BlockStack>
-          </Form>
+            <TextField
+              label="Send alerts to"
+              name="alertEmails"
+              value={alerts}
+              onChange={setAlerts}
+              autoComplete="email"
+              helpText="One or more addresses, separated by commas."
+            />
+          </BlockStack>
         </Card>
         {!emailDelivery && (
           <Card>

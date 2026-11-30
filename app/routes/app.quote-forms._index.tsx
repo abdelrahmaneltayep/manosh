@@ -167,7 +167,8 @@ export default function QuoteForms() {
         </Card>
         <Box paddingBlockStart="100">
           <Text as="p" tone="subdued" variant="bodySm">
-            A form shows on your storefront once it’s active and the Request a Quote block is in your theme (Quotes → Requests → Storefront button).
+            A form shows on your storefront once it’s active and the Request a Quote block is in your theme. Set that up under{" "}
+            <Link to="/app/quote-requests">Quotes › Storefront requests › Storefront button</Link>.
           </Text>
         </Box>
       </BlockStack>

@@ -17,6 +17,7 @@ import {
   Select,
   Divider,
   IndexTable,
+  Modal,
 } from "@shopify/polaris";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
 import { ConfirmAction } from "../components/ConfirmAction";
@@ -286,6 +287,7 @@ export default function WholesaleQueue() {
   const submit = useSubmit();
   const submitting = navigation.state === "submitting";
   const [name, setName] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
 
   const error = actionData && !actionData.ok ? actionData.error : null;
   const message = actionData && actionData.ok ? actionData.message : null;
@@ -326,7 +328,13 @@ export default function WholesaleQueue() {
           };
 
   return (
-    <Page backAction={{ content: "Buyers", url: "/app/buyers?view=pending" }} title="Applications and forms">
+    <Page
+      backAction={{ content: "Buyers", url: "/app/buyers?view=pending" }}
+      title="Applications and forms"
+      primaryAction={
+        data.allowance.allowed ? { content: "Add form", onAction: () => setCreateOpen(true) } : undefined
+      }
+    >
       <TitleBar title="Applications and forms" />
       <BlockStack gap="500">
         {error && <Banner tone="critical" title="Couldn’t complete that"><p>{error}</p></Banner>}
@@ -467,7 +475,7 @@ export default function WholesaleQueue() {
 
             {data.forms.length === 0 ? (
               <Text as="p" tone="subdued">
-                You don't have a form yet. Add one below, then publish it to get a public link.
+                You don't have a form yet. Create one, then publish it to get a public link.
               </Text>
             ) : (
               <BlockStack gap="0">
@@ -499,17 +507,7 @@ export default function WholesaleQueue() {
               />
             )}
 
-            {data.allowance.allowed ? (
-              <Form method="post">
-                <input type="hidden" name="intent" value="create-form" />
-                <InlineStack gap="200" blockAlign="end">
-                  <Box minWidth="18rem">
-                    <TextField label="New form name" name="name" value={name} onChange={setName} autoComplete="off" placeholder="e.g. Retailer application" />
-                  </Box>
-                  <Button submit loading={submitting}>Add form</Button>
-                </InlineStack>
-              </Form>
-            ) : (
+            {!data.allowance.allowed && (
               <Banner tone="warning">
                 <p>{data.capMessage}</p>
                 <Box paddingBlockStart="200"><Button url={upgradeUrl("growth")} variant="primary">Upgrade to Growth</Button></Box>
@@ -517,6 +515,32 @@ export default function WholesaleQueue() {
             )}
           </BlockStack>
         </Card>
+
+        {/* Add a form in a dialog, so the page stays the queue and the list (slice 9, F6) */}
+        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add an application form">
+          <Modal.Section>
+            <Form method="post">
+              <input type="hidden" name="intent" value="create-form" />
+              <BlockStack gap="300">
+                {error && <Banner tone="critical" title={error} />}
+                <TextField
+                  label="Form name"
+                  name="name"
+                  value={name}
+                  onChange={setName}
+                  autoComplete="off"
+                  placeholder="e.g. Retailer application"
+                  helpText="You add fields and publish it on the next screen."
+                />
+                <InlineStack>
+                  <Button variant="primary" submit loading={submitting}>
+                    Add form
+                  </Button>
+                </InlineStack>
+              </BlockStack>
+            </Form>
+          </Modal.Section>
+        </Modal>
       </BlockStack>
     </Page>
   );

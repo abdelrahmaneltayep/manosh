@@ -40,8 +40,11 @@ describe.skipIf(!hasDb)("abandoned quote recovery", () => {
     const buyer = await prisma.buyer.create({ data: { companyId: company.id, email: "dana@draft.example", name: "Dana", status: "ACTIVE" } });
     return { shop, company, buyer };
   }
+  // Set through Prisma, not raw SQL: Prisma stores UTC in a zone-less column,
+  // and raw SQL (NOW() or a Date parameter) is shifted by the database's own
+  // time zone, so off-UTC servers saw the draft as hours younger (F4).
   const age = (buyerId: string, hours: number) =>
-    prisma.$executeRawUnsafe(`UPDATE "QuoteDraft" SET "updatedAt" = NOW() - INTERVAL '${hours} hours' WHERE "buyerId" = '${buyerId}'`);
+    prisma.quoteDraft.updateMany({ where: { buyerId }, data: { updatedAt: new Date(Date.now() - hours * HOUR) } });
 
   it("saves, resumes and clears a draft", async () => {
     const { shop, buyer } = await seed();
