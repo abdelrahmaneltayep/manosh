@@ -4,7 +4,7 @@ Run in the owner's signed-in Chrome. Nothing was saved or deleted in any dashboa
 
 | # | Task | Status | Evidence |
 |---|---|---|---|
-| 1 | Delete `claude/mannon-qa-fixes` | Needs the owner's yes | Not the default branch (default is `claude/mannon-feature-slices-w3epbf`). `git log origin/claude/mannon-slices-11-12..origin/claude/mannon-qa-fixes` shows only `1dbe71e`, whose F4–F8 fixes are covered by `084e0fd` (its test catalog was adopted). |
+| 1 | Delete `claude/mannon-qa-fixes` | Done (owner approved) | Not the default branch (default is `claude/mannon-feature-slices-w3epbf`). `git log origin/claude/mannon-slices-11-12..origin/claude/mannon-qa-fixes` shows only `1dbe71e`, whose F4–F8 fixes are covered by `084e0fd` (its test catalog was adopted). |
 | 2 | Demo store URL on the listing | Blocked (sign-in) | The listing is Published and Fully visible. Its Edit button opens a Shopify "Choose an account … to continue to Shopify App Store" page, so it stopped there. |
 | 3 | Built for Shopify card | Done (read only) | See below. |
 | 4 | Free plan test on a clean store | Needs the owner | The organization has only one store, `mannon-9iu9ewku`, in both the Dev Dashboard and Organization settings. |
