@@ -20,6 +20,7 @@ import { syncShopPlan, managedPricingUrlFor } from "../services/billing.server";
 import { getShopSettings } from "../services/settings.server";
 import { getQuoteUsage } from "../services/plan-limits.server";
 import { SectionTabs } from "../components/SectionTabs";
+import { quoteUsageLabel } from "../lib/quote-usage";
 import {
   PLAN_PRICING_V3,
   PLAN_DISPLAY_NAME,
@@ -117,9 +118,7 @@ export default function Plans() {
           <Card>
             <InlineStack align="space-between" blockAlign="center" gap="200">
               <Text as="p" variant="bodyMd" fontWeight="semibold">
-                {`${current ? PLAN_DISPLAY_NAME[current] : "Free"} plan · ${
-                  usage.cap === null ? `${usage.used} active quotes this month, no limit` : `${usage.used} of ${usage.cap} quotes this month`
-                }`}
+                {`${current ? PLAN_DISPLAY_NAME[current] : "Free"} plan · ${quoteUsageLabel(usage.used, usage.cap)}`}
               </Text>
               {paid && (
                 <Form method="post">

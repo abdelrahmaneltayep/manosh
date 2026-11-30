@@ -16,6 +16,7 @@ import {
   Box,
   TextField,
   IndexTable,
+  Modal,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
 import { SectionTabs } from "../components/SectionTabs";
@@ -38,13 +39,6 @@ import { upgradeUrl } from "../lib/upgrade";
 const IS_TEST = process.env.NODE_ENV !== "production";
 const ENABLED = () => process.env.MANNON_FF_PRICELISTS === "true";
 const NAME_FIELD_ID = "price-list-name";
-
-/** Move focus to the create form's first field (empty-state action). */
-function focusField(id: string) {
-  const el = document.getElementById(id);
-  el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  el?.focus();
-}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
@@ -98,12 +92,17 @@ export default function PriceLists() {
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const [name, setName] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
 
   const error = actionData && "ok" in actionData && !actionData.ok ? actionData.error : null;
   const firstRun = data.lists.length === 0;
 
   return (
-    <Page>
+    <Page
+      primaryAction={
+        data.allowance.allowed ? { content: "Create price list", onAction: () => setCreateOpen(true) } : undefined
+      }
+    >
       <TitleBar title="Price lists" />
       <SectionTabs active="price-lists" />
       <BlockStack gap="500">
@@ -143,7 +142,7 @@ export default function PriceLists() {
               heading="No price lists yet"
               action={
                 data.allowance.allowed
-                  ? { content: "Create price list", onAction: () => focusField(NAME_FIELD_ID) }
+                  ? { content: "Create price list", onAction: () => setCreateOpen(true) }
                   : { content: "Upgrade to Growth", url: upgradeUrl("growth") }
               }
             >
@@ -180,15 +179,13 @@ export default function PriceLists() {
           )}
         </Card>
 
-        {/* 2. Create */}
-        {data.allowance.allowed && (
-          <Card>
+        {/* 2. Create: in a dialog, so the page is the list (slice 9) */}
+        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create a price list">
+          <Modal.Section>
             <Form method="post">
               <input type="hidden" name="currency" value="USD" />
               <BlockStack gap="300">
-                <Text as="h2" variant="headingMd">
-                  Create a price list
-                </Text>
+                {error && <Banner tone="critical" title={error} />}
                 <TextField
                   id={NAME_FIELD_ID}
                   label="Name"
@@ -206,8 +203,8 @@ export default function PriceLists() {
                 </InlineStack>
               </BlockStack>
             </Form>
-          </Card>
-        )}
+          </Modal.Section>
+        </Modal>
 
         {/* 3. Explanation, one click away (open on first run) */}
         <DisclosureCard

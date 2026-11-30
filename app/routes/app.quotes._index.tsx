@@ -33,6 +33,7 @@ import { upgradeUrl } from "../lib/upgrade";
 import { isGrowthTier } from "../lib/billing";
 import { availableViews, filterQuotes, paginate, sectionTabFor, viewById, viewCounts } from "../lib/quote-views";
 import { formatMoney } from "../lib/format";
+import { quoteUsageLabel } from "../lib/quote-usage";
 import { navFlags } from "../lib/nav";
 import { featureAvailable, shopPlanHandle } from "../lib/plan-features";
 import { listOffers } from "../services/offers.server";
@@ -254,7 +255,7 @@ export default function QuotesInbox() {
         {usage && nearCap && (
           <Banner
             tone={atCap ? "critical" : "warning"}
-            title={`${usage.used} / ${usage.cap} active quotes this month`}
+            title={quoteUsageLabel(usage.used, usage.cap)}
             action={{ content: "See plans", url: upgradeUrl("starter") }}
           >
             <p>
