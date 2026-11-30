@@ -118,7 +118,7 @@ export function FeaturesBlock({ buyerHref }: { buyerHref: string }) {
         <p className="sub">Quote, counter, accept and reorder, on Shopify’s native B2B.</p>
         <div className="grid">
           <Feature ic="+" title="Add to Quote & Make an Offer" where="Storefront · theme editor" href="/demo/store" link="See it on a product page →">
-            Theme blocks for product, collection and cart pages. Buyers build a quote like a cart, name a price, or turn a cart into a quote in one click.
+            Theme blocks for product, collection and cart pages. Buyers build a quote like a cart, name a price, or turn a cart into a quote in one click. In English, French, Spanish, German, Arabic or Portuguese.
           </Feature>
           <Feature ic="◐" title="Custom pricing & price gate" where="Admin · Pricing & catalog" href="/demo/tour" link="Learn more →" delay="d1">
             Company price lists, price rules and catalogs. Hide wholesale prices from guests with “Log in for wholesale pricing” without hiding products.
@@ -127,13 +127,22 @@ export function FeaturesBlock({ buyerHref }: { buyerHref: string }) {
             Custom request forms with your own fields, file upload and a message. A wholesale application with an approval queue and auto-approve rules.
           </Feature>
           <Feature ic="✦" title="Quote inbox with Draft with Claude" where="Admin · Quotes" href="/demo/tour" link="See the inbox →">
-            Every request with status, follow-ups and Totals from Shopify. Claude drafts counters and add-ons; you review and send. It never acts on its own.
+            Every request with its status and Shopify’s total. Each quote is laid out like a draft order: discount, shipping, custom items, notes and a timeline. Claude drafts counters; you review and send.
           </Feature>
           <Feature ic="$" title="PDF, net terms & draft orders" where="Shopify · Orders → Drafts" href="/demo/tour" link="See a draft order →" delay="d1">
             Branded quote PDFs to download and share. Accepting creates a Shopify draft order with PO number, Net 30 and payment due later. Deposits and pay-by-link on Growth.
           </Feature>
           <Feature ic="↻" title="Buyer portal, reorder & order pad" where="Portal · no login" href={buyerHref} link="Open the buyer demo →" delay="d2">
             Passwordless quote history, one-tap reorder re-priced live, an order pad that reads SKUs, CSV or a pasted PO. English, Arabic and French.
+          </Feature>
+          <Feature ic="✦" title="Set up with Claude" where="Admin · Home · Growth" href="/demo/tour" link="See the merchant tour →">
+            Type what you want, like “hide prices for logged-out visitors”. Claude shows the exact setting it would change. Nothing changes until you click Apply, and Undo puts it back.
+          </Feature>
+          <Feature ic="%" title="Sales reps with discount limits" where="Admin · Settings › Team · Scale" href="/pricing" link="See the plans →" delay="d1">
+            Reps sign in to their own accounts and order for buyers. Each rep has a discount limit; anything bigger waits for your approval before the quote can go out.
+          </Feature>
+          <Feature ic="◷" title="Credit limits & net terms" where="Admin · Buyers › Credit · Growth" href="/pricing" link="See the plans →" delay="d2">
+            A credit limit per company, invoices with due dates and aging, balances kept per currency. An order over the limit waits for you instead of going through.
           </Feature>
         </div>
 
@@ -142,7 +151,7 @@ export function FeaturesBlock({ buyerHref }: { buyerHref: string }) {
         </h2>
         <div className="steps">
           <div className="s rv"><i>1</i><b>Buyers add products and send a request</b>From Add to Quote, Make an Offer or the quote form. Email and company only.</div>
-          <div className="s rv d1"><i>2</i><b>You review and counter</b>In the inbox, with Totals from Shopify. Claude drafts the counter; you decide.</div>
+          <div className="s rv d1"><i>2</i><b>You review and counter</b>In the inbox, with Shopify’s totals. Claude drafts the counter; you decide.</div>
           <div className="s rv d2"><i>3</i><b>Send the quote with pricing and terms</b>Share a passwordless link and a PDF with the buyer. Follow-ups are flagged when they’re due.</div>
           <div className="s rv d3"><i>4</i><b>The buyer accepts and Shopify orders</b>Net 30 from your templates, then a draft order with the PO. Reorder in one tap later.</div>
         </div>
@@ -151,7 +160,7 @@ export function FeaturesBlock({ buyerHref }: { buyerHref: string }) {
           <div><b>4 min</b><span>Request to draft order in the demo</span></div>
           <div><b>1 tap</b><span>To reorder a past order</span></div>
           <div><b>0</b><span>Prices calculated by the app. All from Shopify.</span></div>
-          <div><b>3</b><span>Portal languages: English, Arabic, French</span></div>
+          <div><b>6</b><span>Storefront languages, plus English, Arabic and French in the portal</span></div>
         </div>
       </div>
     </section>
