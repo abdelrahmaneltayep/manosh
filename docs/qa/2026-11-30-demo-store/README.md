@@ -1,4 +1,4 @@
-# Demo store setup, 2026-11-30 (stopped at step 3)
+# Demo store setup, 2026-11-30
 
 Brief: set up the dev store `mannon-9iu9ewku` as Mannon's App Store demo store, following `docs/listing-trust.md` §7.3.
 
@@ -30,3 +30,32 @@ Then say "continue the demo store setup", and the run picks up at step 3.
 
 - Theme: one new draft theme, "Backup before demo setup". The live theme is unchanged.
 - No menus, pages, collections, rules or settings were changed.
+
+## Continued (same day, after Growth)
+
+| Step | Status | What was done |
+|---|---|---|
+| 3 Wholesale and the hidden-price rule | Done | Collection **Wholesale** (manual) with The Collection Snowboard: Liquid, Oxygen and Hydrogen. Mannon › Price rules: new rule **Collection: Wholesale**, hides the price, button "Request a Quote", Active. Mannon has no "logged-out and collection" audience, so this rule hides the price from every visitor on Wholesale products. The Price / ATC gate block was already on the product template. (`3b-…`, `3c-…`) |
+| 4 Storefront quote button | Done | Requests › Storefront button: **On**, and "Allow requests from the cart" ticked. Label left at its default. (`4-…`) |
+| 5 Try Mannon menu | Done | Main menu: a new parent **Try Mannon** (links to the demo product) with Request a quote → demo product · Quote list → The Multi-managed Snowboard · Hidden prices → The Collection Snowboard: Liquid · Make an offer → demo product · Buyer portal → https://manosh.fly.dev/demo/buyer · See the merchant side → https://manosh.fly.dev/demo/tour. (`5-…`) |
+| 6 Announcement | Done | The announcement bar (it was hidden) is now shown with the brief's text. Saved in the theme editor. (`6-…`) |
+| 7 Languages | Not done (owner's call) | Only English is published. French and Arabic aren't. |
+| 8 Visitor test | **Blocked** | The storefront password can't be removed on a development store, and Claude doesn't type it. The owner opens a private window, enters the store password, and runs the three checks. |
+| 9 Decline test requests | Nothing to do | Claude sent no test requests. |
+
+### For the owner to decide
+
+- **An older price rule, "Logged-out visitors", is Active now that the plan is Growth.** It hides the price on every product for logged-out visitors, so the demo product hides its price too, and "Hidden prices" doesn't stand out from the other products. To keep only the Wholesale rule: Mannon › Pricing & catalog › Storefront rules › Price rules › row 2 "Logged-out visitors" › Delete. It was left alone because it existed before this run.
+
+### Listing fields
+
+- Demo store URL: `https://mannon-9iu9ewku.myshopify.com/products/harbor-blend-espresso-1-kg`. Visitors need the store password, because it's a development store.
+- Instruction text: "Try Mannon as a wholesale buyer: request a quote, build a quote list, see hidden prices and make an offer. Use the Try Mannon menu. Nothing is charged."
+
+### Everything changed in this setup
+
+- Plan: Mannon Growth (Shopify test charge, $0).
+- Theme: draft "Backup before demo setup" (copy of `test-data`); on the live theme, the announcement bar is shown with new text. No code edited.
+- Navigation: the Main menu gets "Try Mannon" with 6 links.
+- Collection: Wholesale (3 products).
+- Mannon: price rule "Collection: Wholesale"; storefront button on; cart requests allowed.
