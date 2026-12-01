@@ -56,7 +56,7 @@ describe.skipIf(!hasDb)("quote-convert.server (DB)", () => {
       { variantId: "gid://shopify/ProductVariant/1", quantity: 10, priceOverride: { amount: "9.5", currencyCode: "USD" } },
       { variantId: "gid://shopify/ProductVariant/2", quantity: 27, priceOverride: { amount: "5", currencyCode: "USD" } },
     ]);
-    expect(cap.input?.purchasingEntity.purchasingCompany.companyId).toBe("gid://shopify/Company/1");
+    expect(cap.input?.purchasingEntity?.purchasingCompany.companyId).toBe("gid://shopify/Company/1");
     expect(cap.sent).toBe(true);
     expect(res).toMatchObject({ orderId: "gid://shopify/DraftOrder/5", invoiceSent: true });
 

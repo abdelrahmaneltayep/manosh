@@ -133,7 +133,7 @@ describe.skipIf(!hasDb)("offers.server (DB)", () => {
     expect(res).toMatchObject({ orderId: "gid://shopify/DraftOrder/9" });
     // Agreed unit price = 10 × (16/20) = 8.00; purchasing entity attached.
     expect(captured?.lineItems[0]).toMatchObject({ variantId: "gid://v/1", quantity: 2, priceOverride: { amount: "8.00", currencyCode: "USD" } });
-    expect(captured?.purchasingEntity.purchasingCompany.companyId).toBe("gid://shopify/Company/1");
+    expect(captured?.purchasingEntity?.purchasingCompany.companyId).toBe("gid://shopify/Company/1");
     const full = await getOffer("scale.myshopify.com", offer.id);
     expect(full?.status).toBe("CONVERTED");
     expect(full?.convertedOrderId).toBe("gid://shopify/DraftOrder/9");

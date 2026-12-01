@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, SerializeFrom } from "@remix-run/node";
+import { redirect } from "@remix-run/node";
 import { useFetcher, useLoaderData, useRevalidator } from "@remix-run/react";
 import {
   Page,
@@ -15,6 +16,7 @@ import {
   Divider,
   ProgressBar,
   Collapsible,
+  ChoiceList,
   Link as PolarisLink,
 } from "@shopify/polaris";
 import { TitleBar, useAppBridge } from "@shopify/app-bridge-react";
@@ -37,6 +39,8 @@ import { quoteStatusBadge } from "../lib/quote-status";
 import { formatDate, formatDuration, formatMoney } from "../lib/format";
 import { claudeAccess } from "../config/plans";
 import { SetupAssistantCard } from "../components/SetupAssistantCard";
+import { checkReadiness, loadAnswers, onboardingProgress, saveAnswers, startPracticeQuote } from "../services/onboarding.server";
+import { channelLabel, parseAnswers, ONBOARDING_LANGS, LANG_NAMES } from "../lib/onboarding";
 
 // Metrics as they arrive on the client (Dates serialized to strings by Remix).
 type Metrics = NonNullable<SerializeFrom<typeof loader>["metrics"]>;
@@ -64,7 +68,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
   const flags = navFlags(process.env);
   if (!shop) {
-    return { metrics: null, promptReview: false, attention: [], steps: [] as SetupStep[], setupDismissed: false, planSelected: true, analyticsOn: flags.analytics, storefront: null, setupAssistant: false };
+    return { metrics: null, promptReview: false, attention: [], steps: [] as SetupStep[], setupDismissed: false, planSelected: true, analyticsOn: flags.analytics, storefront: null, setupAssistant: false, welcome: false, tailoredTo: null as string | null };
   }
   const planSelected = selectedPlanHandle(shop.plan, shop.legacyPlan) !== null;
   const [metrics, promptReview, counts, progress, lastRequestAt] = await Promise.all([
@@ -80,6 +84,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     lastRequestAt: lastRequestAt?.toISOString() ?? null,
     themeEditorUrl: themeEditorUrl(session.shop, process.env.SHOPIFY_API_KEY, "quote_button"),
   });
+  // Setup guide v2: welcome answers, Shopify readiness and practice progress (only while the guide shows).
+  const [answers, readiness, onboarding] = progress.dismissed
+    ? [null, null, { practiceSent: true, realQuoteSent: progress.hasSentQuote }]
+    : await Promise.all([loadAnswers(shop.id), checkReadiness(shop.id, admin), onboardingProgress(shop.id)]);
   const growthTier = isGrowthTier(shop.plan);
   const steps = guideSteps(setupSteps({
     quoteWidget: flags.quoteRequests,
@@ -96,6 +104,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     scaleTier: featureAvailable("salesReps", shopPlanHandle(shop)),
     planSelected,
     ...progress,
+    readiness,
+    practiceSent: onboarding.practiceSent,
+    realQuoteSent: onboarding.realQuoteSent,
+    answers,
+    emailOn: process.env.MANNON_FF_EMAIL === "true",
   }));
   // Only count work the shop's plan lets the merchant act on: a count that
   // leads to an upgrade-only page ("14 offers to review" on Free) is noise.
@@ -110,17 +123,29 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   });
   // The setup assistant shows where Claude is on for this store (plan or trial, and switched on).
   const setupAssistant = claudeAccess(shop, new Date()).allowed && shop.claudeEnabled !== false;
-  return { metrics, promptReview, attention, steps, setupDismissed: progress.dismissed, planSelected, analyticsOn: flags.analytics, storefront, setupAssistant };
+  const welcome = !progress.dismissed && answers === null;
+  return { metrics, promptReview, attention, steps, setupDismissed: progress.dismissed, planSelected, analyticsOn: flags.analytics, storefront, setupAssistant, welcome, tailoredTo: channelLabel(answers?.channel ?? null) };
 };
 
 // Two acknowledgements, both append-only Events so they survive reloads:
 // hiding the setup guide, and Shopify's review modal having been shown
 // (REVIEW_PROMPT_SHOWN, at most once).
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { session, admin } = await authenticate.admin(request);
   const shop = await prisma.shop.findUnique({ where: { shopifyDomain: session.shop }, select: { id: true } });
   if (!shop) return { ok: true };
-  const intent = String((await request.formData()).get("intent") ?? "review");
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "review");
+  if (intent === "onboarding") {
+    // Welcome card: codes only (no PII). Skipping saves an empty answer so the card goes away.
+    await saveAnswers(shop.id, parseAnswers({ channel: form.get("channel"), companies: form.get("companies"), langs: String(form.get("langs") ?? ""), skipped: form.get("skipped") }));
+    return { ok: true };
+  }
+  if (intent === "start-practice") {
+    const started = await startPracticeQuote(session.shop, admin);
+    if (started.ok) return redirect(`/app/quotes/${started.quoteId}`);
+    return { ok: false as const, error: started.error };
+  }
   if (intent === "dismiss-setup") await dismissSetupGuide(shop.id);
   else await markReviewPromptShown(shop.id);
   return { ok: true };
@@ -221,8 +246,9 @@ function StepMarker({ done }: { done: boolean }) {
  * collapses, each step collapses with only the first unfinished one open, and
  * the guide can be dismissed for good.
  */
-function SetupGuide({ steps }: { steps: SetupStep[] }) {
+function SetupGuide({ steps, tailoredTo }: { steps: SetupStep[]; tailoredTo: string | null }) {
   const fetcher = useFetcher();
+  const practice = useFetcher<{ ok?: boolean; error?: string }>();
   const { done, total } = setupProgress(steps);
   const firstOpen = steps.find((s) => !s.done)?.id ?? null;
   const [guideOpen, setGuideOpen] = useState(true);
@@ -235,10 +261,10 @@ function SetupGuide({ steps }: { steps: SetupStep[] }) {
         <InlineStack align="space-between" blockAlign="start" wrap={false} gap="300">
           <BlockStack gap="100">
             <Text as="h2" variant="headingMd">
-              Setup guide
+              Send your first quote
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {`${done} of ${total} tasks completed`}
+              {`${done} of ${total} tasks completed · about 10 minutes${tailoredTo ? ` · tailored to ${tailoredTo}` : ""}`}
             </Text>
           </BlockStack>
           <InlineStack gap="200" wrap={false}>
@@ -282,6 +308,11 @@ function SetupGuide({ steps }: { steps: SetupStep[] }) {
                         {step.done ? "Completed" : "Not completed"}
                       </Text>
                       {step.optional && <Badge>Optional</Badge>}
+                      {step.minutes && (
+                        <Text as="span" tone="subdued" variant="bodySm">
+                          {step.minutes}
+                        </Text>
+                      )}
                     </InlineStack>
                     <Collapsible id={`setup-step-${step.id}`} open={open}>
                       <Box paddingInlineStart="800">
@@ -289,10 +320,30 @@ function SetupGuide({ steps }: { steps: SetupStep[] }) {
                           <Text as="p" tone="subdued">
                             {step.description}
                           </Text>
+                          {step.status && (
+                            <InlineStack>
+                              <Badge tone={step.status.tone}>{step.status.label}</Badge>
+                            </InlineStack>
+                          )}
+                          {step.action.intent && practice.data && practice.data.ok === false && practice.data.error && (
+                            <Banner tone="warning">
+                              <p>{practice.data.error}</p>
+                            </Banner>
+                          )}
                           <InlineStack>
-                            <Button url={step.action.url} variant={step.done ? "secondary" : "primary"}>
-                              {step.action.content}
-                            </Button>
+                            {step.action.intent ? (
+                              <Button
+                                variant={step.done ? "secondary" : "primary"}
+                                loading={practice.state !== "idle"}
+                                onClick={() => practice.submit({ intent: step.action.intent! }, { method: "post" })}
+                              >
+                                {step.action.content}
+                              </Button>
+                            ) : (
+                              <Button url={step.action.url} variant={step.done ? "secondary" : "primary"}>
+                                {step.action.content}
+                              </Button>
+                            )}
                           </InlineStack>
                         </BlockStack>
                       </Box>
@@ -303,6 +354,97 @@ function SetupGuide({ steps }: { steps: SetupStep[] }) {
             })}
           </BlockStack>
         </Collapsible>
+      </BlockStack>
+    </Card>
+  );
+}
+
+const CHANNEL_CHOICES = [
+  { label: "Email", value: "email" },
+  { label: "A form on my site", value: "form" },
+  { label: "Phone or WhatsApp", value: "phone" },
+  { label: "I'm just starting wholesale", value: "new" },
+];
+const COMPANY_CHOICES = [
+  { label: "Yes", value: "yes" },
+  { label: "Not yet", value: "no" },
+  { label: "Not sure", value: "unsure" },
+];
+
+/**
+ * Setup guide v2, step 0: three optional questions that tailor the guide's
+ * wording (docs/onboarding.md). Codes only; skipping hides the card for good.
+ */
+function WelcomeCard() {
+  const fetcher = useFetcher();
+  const [channel, setChannel] = useState<string[]>([]);
+  const [companies, setCompanies] = useState<string[]>([]);
+  const [langs, setLangs] = useState<string[]>(["en"]);
+  if (fetcher.state !== "idle" || fetcher.data) return null;
+  const save = (skipped: boolean) =>
+    fetcher.submit(
+      { intent: "onboarding", channel: channel[0] ?? "", companies: companies[0] ?? "", langs: langs.join(","), skipped: String(skipped) },
+      { method: "post" },
+    );
+  return (
+    <Card>
+      <BlockStack gap="400">
+        <BlockStack gap="100">
+          <Text as="h2" variant="headingMd">
+            Welcome to Mannon
+          </Text>
+          <Text as="p" tone="subdued">
+            Three quick questions so the setup guide fits how you sell. All optional; you can change them later.
+          </Text>
+        </BlockStack>
+        <InlineGrid columns={{ xs: 1, md: 3 }} gap="400">
+          <ChoiceList title="How do wholesale buyers ask for prices today?" choices={CHANNEL_CHOICES} selected={channel} onChange={setChannel} />
+          <ChoiceList title="Do you use Customers › Companies in Shopify?" choices={COMPANY_CHOICES} selected={companies} onChange={setCompanies} />
+          <ChoiceList
+            title="Which languages do your buyers use?"
+            allowMultiple
+            choices={ONBOARDING_LANGS.map((l) => ({ label: LANG_NAMES[l], value: l }))}
+            selected={langs}
+            onChange={setLangs}
+          />
+        </InlineGrid>
+        <InlineStack align="end" gap="200">
+          <Button variant="tertiary" onClick={() => save(true)}>
+            Skip
+          </Button>
+          <Button variant="primary" onClick={() => save(false)}>
+            Tailor my setup guide
+          </Button>
+        </InlineStack>
+      </BlockStack>
+    </Card>
+  );
+}
+
+/** Shown once every setup task is done, until the merchant hides it. */
+function SetupDoneCard() {
+  const fetcher = useFetcher();
+  if (fetcher.state !== "idle" || fetcher.data) return null;
+  return (
+    <Card>
+      <BlockStack gap="300">
+        <InlineStack gap="200" blockAlign="center">
+          <Badge tone="success">Setup complete</Badge>
+          <Text as="h2" variant="headingMd">
+            Your first quote is out
+          </Text>
+        </InlineStack>
+        <Text as="p" tone="subdued">
+          New requests land in Quotes › Needs reply. Price them, send them, and buyers accept on your payment terms.
+        </Text>
+        <InlineStack gap="200">
+          <Button url="/app/quotes" variant="primary">
+            Go to quotes
+          </Button>
+          <Button variant="tertiary" onClick={() => fetcher.submit({ intent: "dismiss-setup" }, { method: "post" })}>
+            Hide
+          </Button>
+        </InlineStack>
       </BlockStack>
     </Card>
   );
@@ -418,7 +560,7 @@ function ExpiringSoonCard({ metrics }: { metrics: Metrics }) {
 }
 
 export default function Index() {
-  const { metrics, promptReview, attention, steps, setupDismissed, planSelected, analyticsOn, storefront, setupAssistant } = useLoaderData<typeof loader>();
+  const { metrics, promptReview, attention, steps, setupDismissed, planSelected, analyticsOn, storefront, setupAssistant, welcome, tailoredTo } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
   const reviewFetcher = useFetcher();
   // Review prompt: once the merchant has turned a quote into an order, ask
@@ -439,6 +581,7 @@ export default function Index() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptReview]);
   const showGuide = !setupDismissed && steps.length > 0 && !setupProgress(steps).complete;
+  const showDone = !setupDismissed && steps.length > 0 && setupProgress(steps).complete;
 
   return (
     <Page>
@@ -446,7 +589,9 @@ export default function Index() {
       <BlockStack gap="400">
         <AttentionCard items={attention as AttentionItem[]} />
         {storefront && <StorefrontCard status={storefront as StorefrontStatus} />}
-        {showGuide && <SetupGuide steps={steps} />}
+        {showGuide && welcome && <WelcomeCard />}
+        {showGuide && <SetupGuide steps={steps} tailoredTo={tailoredTo} />}
+        {showDone && <SetupDoneCard />}
         {setupAssistant && <SetupAssistantCard />}
         {/* The guide's "Choose a plan" step covers this while the guide is open. */}
         {!planSelected && !showGuide && (

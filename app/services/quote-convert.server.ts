@@ -1,3 +1,4 @@
+import { isPracticeCompany } from "../lib/onboarding";
 import type { Prisma } from "@prisma/client";
 import { readAdjustments } from "../lib/quote-adjustments";
 import prisma from "../db.server";
@@ -51,6 +52,9 @@ export async function convertQuoteToOrder(
     include: { lines: true, company: true, buyer: true },
   });
   if (!quote) throw new QuoteConvertError("Quote not found.");
+  if (isPracticeCompany(quote.company.shopifyCompanyId)) {
+    throw new QuoteConvertError("This is a practice quote, so it can’t become an order. Your first real request will.");
+  }
   // A merchant converts an ACCEPTED quote, or a COUNTERED one the buyer has agreed
   // to offline (we accept it on their behalf first). SUBMITTED/EXPIRED can't convert.
   if (quote.status !== "ACCEPTED" && quote.status !== "COUNTERED") {

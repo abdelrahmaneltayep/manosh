@@ -1,3 +1,4 @@
+import { isPracticeCompany } from "../lib/onboarding";
 import prisma from "../db.server";
 import { ensureBuyerCompanyLink } from "./buyer-link.server";
 import {
@@ -42,14 +43,16 @@ export async function previewQuoteTotals(params: {
 
   if (quote.lines.length === 0) return { ok: false, message: "This quote has no line items." };
   // The native purchasing entity, read from Shopify when the buyer isn't linked yet.
-  const linked = await ensureBuyerCompanyLink(params.admin, quote.buyerId);
-  if (!linked.ok) return { ok: false, message: `Shopify can’t price this quote yet. ${linked.merchantMessage}` };
+  // The setup guide's practice quote has no Shopify company: Shopify prices it without one.
+  const practice = isPracticeCompany(quote.company.shopifyCompanyId);
+  const linked = practice ? null : await ensureBuyerCompanyLink(params.admin, quote.buyerId);
+  if (linked && !linked.ok) return { ok: false, message: `Shopify can’t price this quote yet. ${linked.merchantMessage}` };
 
   const edits = new Map((params.edits ?? []).map((e) => [e.id, e]));
   const input = buildDraftOrderInput({
     currencyCode: params.currencyCode,
     poReference: quote.poReference,
-    purchasingEntity: linked.link,
+    purchasingEntity: linked?.link ?? null,
     lines: quote.lines.map((line) => ({
       variantId: line.variantId,
       quantity: edits.get(line.id)?.quantity ?? line.quantity,

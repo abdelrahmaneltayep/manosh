@@ -45,7 +45,8 @@ export interface DraftLineInput {
 }
 
 export interface DraftOrderInput {
-  purchasingEntity: {
+  /** Absent only for the setup guide's practice quote (no Shopify company yet). */
+  purchasingEntity?: {
     purchasingCompany: {
       companyId: string;
       companyLocationId: string;
@@ -99,7 +100,8 @@ export class DraftOrderError extends Error {
 export function buildDraftOrderInput(params: {
   lines: DraftLineInput[];
   currencyCode: string;
-  purchasingEntity: PurchasingEntityRef;
+  /** Null only for a practice quote: Shopify then prices it without a company. */
+  purchasingEntity: PurchasingEntityRef | null;
   poReference?: string | null;
   /** Native payment terms template to attach (display + attach only). */
   paymentTermsTemplateId?: string | null;
@@ -116,16 +118,19 @@ export function buildDraftOrderInput(params: {
   /** Discount, shipping and custom items from the quote (Shopify calculates them). */
   adjustments?: QuoteAdjustments | null;
 }): DraftOrderInput {
+  const entity = params.purchasingEntity;
   const input: DraftOrderInput = {
-    purchasingEntity: {
-      purchasingCompany: {
-        companyId: params.purchasingEntity.companyId,
-        companyLocationId: params.purchasingEntity.companyLocationId,
-        ...(params.purchasingEntity.companyContactId
-          ? { companyContactId: params.purchasingEntity.companyContactId }
-          : {}),
-      },
-    },
+    ...(entity
+      ? {
+          purchasingEntity: {
+            purchasingCompany: {
+              companyId: entity.companyId,
+              companyLocationId: entity.companyLocationId,
+              ...(entity.companyContactId ? { companyContactId: entity.companyContactId } : {}),
+            },
+          },
+        }
+      : {}),
     lineItems: params.lines.map((line) => ({
       variantId: line.variantId,
       quantity: line.quantity,

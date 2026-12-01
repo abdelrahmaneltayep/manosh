@@ -1,3 +1,4 @@
+import { firstRequestHint, LANG_NAMES, readinessGap, readinessReady, type OnboardingAnswers, type Readiness } from "./onboarding";
 // Home (App Home "homepage" pattern, docs/ux-audit.md). Two pure builders the
 // route renders and the tests pin down:
 //
@@ -97,6 +98,16 @@ export interface SetupState {
   scaleTier?: boolean;
   /** A plan is selected in Shopify (Free counts). False on a fresh install. */
   planSelected: boolean;
+  /** Setup guide v2: Shopify B2B readiness (null = not checked / Shopify unreachable). */
+  readiness?: Readiness | null;
+  /** The practice quote was sent. */
+  practiceSent?: boolean;
+  /** A real (non-practice) quote was sent. When absent, hasSentQuote is used. */
+  realQuoteSent?: boolean;
+  /** The welcome answers, when given. */
+  answers?: OnboardingAnswers | null;
+  /** Buyers get an email when a quote is sent (MANNON_FF_EMAIL). */
+  emailOn?: boolean;
   // progress signals from the database
   hasQuoteWidget: boolean;
   hasBuyer: boolean;
@@ -118,37 +129,65 @@ export interface SetupStep {
   description: string;
   done: boolean;
   optional: boolean;
-  action: { content: string; url: string };
+  /** A link, or a Home action (intent) such as starting the practice quote. */
+  action: { content: string; url?: string; intent?: string };
+  /** Rough time, shown beside the title ("2 min"). */
+  minutes?: string;
+  /** A status chip under the description (readiness check). */
+  status?: { tone: "success" | "attention"; label: string };
 }
 
 export function setupSteps(s: SetupState): SetupStep[] {
   const steps: SetupStep[] = [];
   const add = (step: SetupStep) => steps.push(step);
-  // Core path — the loop every merchant needs (storefront → buyer → quote → plan).
+  // Core path (setup guide v2): readiness → practice → storefront → first real quote → plan.
+  // Research and prototype: docs/onboarding.md.
+  const r = s.readiness ?? null;
+  const ready = r ? readinessReady(r) : false;
+  add({
+    id: "readiness",
+    title: "Check your B2B setup in Shopify",
+    description: r
+      ? (readinessGap(r) ?? "You have a company with a location and a contact, so Shopify can price your quotes.")
+      : "Shopify prices quotes for companies. Check that Customers › Companies has at least one company with a location and a contact.",
+    done: ready,
+    optional: false,
+    minutes: "2 min",
+    status: r ? (ready ? { tone: "success", label: "Ready" } : { tone: "attention", label: "Needs attention" }) : undefined,
+    action: { content: ready ? "View companies" : "Open Companies in Shopify", url: "shopify://admin/companies" },
+  });
+  add({
+    id: "practice",
+    title: "Send a practice quote",
+    description: "A sample buyer asks for your own products. Change a price and send it to see what your buyer gets. Nothing reaches a real buyer, and it's deleted after 24 hours.",
+    done: s.practiceSent === true,
+    optional: false,
+    minutes: "3 min",
+    action: { content: s.practiceSent ? "Open the practice quote again" : "Open the practice quote", intent: "start-practice" },
+  });
   if (s.quoteWidget) {
+    const langs = (s.answers?.langs ?? []).filter((l) => l !== "en");
     add({
       id: "storefront",
-      title: "Add the Request a Quote button to your store",
-      description: "Buyers ask for a quote from any product page. The theme editor opens with the block already placed, and nothing changes until you save.",
+      title: "Add Request a Quote to your product page",
+      description:
+        "Buyers ask for a quote from any product page. The theme editor opens with the block already placed, and nothing changes until you save." +
+        (langs.length ? ` The button also shows in ${langs.map((l) => LANG_NAMES[l]).join(" and ")} when your store uses those languages.` : ""),
       done: s.hasQuoteWidget,
       optional: false,
+      minutes: "2 min",
       action: { content: "Set up the button", url: "/app/quote-requests?setup=1" },
     });
   }
   add({
-    id: "buyer",
-    title: "Invite your first buyer",
-    description: "Buyers come from your Shopify B2B companies. Send one a passwordless sign-in link to their portal.",
-    done: s.hasBuyer,
-    optional: false,
-    action: { content: "Go to buyers", url: "/app/buyers" },
-  });
-  add({
     id: "quote",
-    title: "Send your first quote",
-    description: "Price a buyer's request and send a counter. Shopify calculates the totals.",
-    done: s.hasSentQuote,
+    title: "Answer your first real request",
+    description:
+      firstRequestHint(s.answers?.channel ?? null) +
+      (s.emailOn ? " Price it and send it; the buyer gets an email." : " Email alerts are off, so after you send a quote, copy the buyer's sign-in link and send it yourself."),
+    done: s.realQuoteSent ?? s.hasSentQuote,
     optional: false,
+    minutes: "when it arrives",
     action: { content: "Open quotes", url: "/app/quotes" },
   });
   add({
@@ -157,8 +196,12 @@ export function setupSteps(s: SetupState): SetupStep[] {
     description: "Pick the plan that fits your volume, Free included. Shopify's plan page opens so you can confirm it.",
     done: s.planSelected,
     optional: false,
+    minutes: "1 min",
     action: { content: "Compare plans", url: "/app/plans" },
   });
+  if (!s.quoteWidget) {
+    add({ id: "buyer", title: "Invite your first buyer", description: "Buyers come from your Shopify B2B companies. Send one a passwordless sign-in link to their portal.", done: s.hasBuyer, optional: true, action: { content: "Go to buyers", url: "/app/buyers" } });
+  }
   // Optional — only for features that are switched on, in the order merchants need them.
   if (s.catalogs) add({ id: "catalog", title: "Build a custom catalog", description: "Show each company only the products they're allowed to see.", done: s.hasCustomCatalog, optional: true, action: { content: "Build a catalog", url: "/app/catalogs" } });
   if (s.credit && s.growthTier) add({ id: "credit", title: "Set a credit profile", description: "Give a company a credit limit and net terms so orders on terms raise an invoice with a due date.", done: s.hasCreditProfile, optional: true, action: { content: "Set credit", url: "/app/credit" } });
@@ -176,7 +219,7 @@ export function setupSteps(s: SetupState): SetupStep[] {
  * The setup guide shows at most this many tasks (Built for Shopify allows 5).
  * The core path comes first; optional feature steps fill any spare slot.
  */
-export const SETUP_GUIDE_MAX = 4;
+export const SETUP_GUIDE_MAX = 5;
 
 /** The tasks the guide shows: core first, then optional, capped at SETUP_GUIDE_MAX. */
 export function guideSteps(steps: SetupStep[]): SetupStep[] {

@@ -1677,6 +1677,9 @@ enum EventType {
   PLAN_CANCELLED
   REVIEW_PROMPT_SHOWN
   SETUP_GUIDE_DISMISSED // Home setup guide hidden by the merchant (stays hidden; App Home setup-guide pattern)
+  ONBOARDING_ANSWERED // Welcome questions answered or skipped (payload: answer codes only)
+  READINESS_CHECKED // B2B readiness check passed in Shopify (recorded once)
+  PRACTICE_QUOTE_SENT // The setup guide's practice quote was sent (sample buyer, deleted after 24h)
   QUOTE_FORM_UPDATED
   PRICE_RULE_UPDATED
   QUOTE_CONVERTED

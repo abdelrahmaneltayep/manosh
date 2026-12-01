@@ -32,11 +32,36 @@ const BASE: SetupState = {
   hasAccountingConnection: false, hasRep: false, hasPublicCatalog: false,
 };
 
-describe("setupSteps", () => {
-  it("leads with the core loop: storefront → buyer → quote → plan", () => {
+describe("setupSteps (setup guide v2)", () => {
+  it("leads with readiness → practice → storefront → first real quote → plan, with minutes", () => {
     const steps = setupSteps(BASE);
-    expect(steps.map((s) => s.id)).toEqual(["storefront", "buyer", "quote", "plan"]);
+    expect(steps.map((s) => s.id)).toEqual(["readiness", "practice", "storefront", "quote", "plan"]);
     expect(steps.every((s) => !s.optional)).toBe(true);
+    expect(steps.find((s) => s.id === "practice")?.action).toEqual({ content: "Open the practice quote", intent: "start-practice" });
+    expect(steps.find((s) => s.id === "readiness")?.minutes).toBe("2 min");
+  });
+
+  it("shows the readiness gap from Shopify, and Ready once it passes", () => {
+    const missing = setupSteps({ ...BASE, readiness: { hasCompany: true, hasLocation: false, hasContact: false } }).find((s) => s.id === "readiness")!;
+    expect(missing.done).toBe(false);
+    expect(missing.status).toEqual({ tone: "attention", label: "Needs attention" });
+    expect(missing.description).toMatch(/needs a location/);
+    const ready = setupSteps({ ...BASE, readiness: { hasCompany: true, hasLocation: true, hasContact: true } }).find((s) => s.id === "readiness")!;
+    expect([ready.done, ready.status?.label]).toEqual([true, "Ready"]);
+  });
+
+  it("tailors the first-quote step to the welcome answers and to email being off", () => {
+    const q = setupSteps({ ...BASE, answers: { channel: "phone", companies: "no", langs: ["en", "ar"], skipped: false } });
+    expect(q.find((s) => s.id === "quote")!.description).toMatch(/WhatsApp.*copy the buyer's sign-in link/);
+    expect(q.find((s) => s.id === "storefront")!.description).toMatch(/Arabic/);
+    const emailOn = setupSteps({ ...BASE, emailOn: true }).find((s) => s.id === "quote")!;
+    expect(emailOn.description).toMatch(/gets an email/);
+  });
+
+  it("counts a real quote only (practice sends don't finish the first-quote step)", () => {
+    const practiceOnly = setupSteps({ ...BASE, hasSentQuote: true, practiceSent: true, realQuoteSent: false });
+    expect(practiceOnly.find((s) => s.id === "quote")!.done).toBe(false);
+    expect(practiceOnly.find((s) => s.id === "practice")!.done).toBe(true);
   });
 
   it("offers optional steps only for live features the plan includes", () => {
@@ -46,7 +71,6 @@ describe("setupSteps", () => {
     expect(starter).not.toContain("erp");
     const growth = setupSteps({ ...BASE, ...flags, growthTier: true }).map((s) => s.id);
     expect(growth).toContain("credit");
-    // Reps, ERP and accounting are Scale.
     for (const id of ["erp", "reps", "accounting"]) expect(growth).not.toContain(id);
     const scale = setupSteps({ ...BASE, ...flags, growthTier: true, scaleTier: true });
     for (const id of ["erp", "reps", "accounting"]) expect(scale.map((s) => s.id)).toContain(id);
@@ -54,27 +78,26 @@ describe("setupSteps", () => {
   });
 
   it("counts progress from the done flags", () => {
-    const steps = setupSteps({ ...BASE, hasQuoteWidget: true, hasBuyer: true });
-    expect(setupProgress(steps)).toEqual({ done: 2, total: 4, complete: false });
-    const all = setupSteps({ ...BASE, hasQuoteWidget: true, hasBuyer: true, hasSentQuote: true, planSelected: true });
+    const steps = setupSteps({ ...BASE, hasQuoteWidget: true, practiceSent: true });
+    expect(setupProgress(steps)).toEqual({ done: 2, total: 5, complete: false });
+    const all = setupSteps({ ...BASE, readiness: { hasCompany: true, hasLocation: true, hasContact: true }, practiceSent: true, hasQuoteWidget: true, realQuoteSent: true, planSelected: true });
     expect(setupProgress(all).complete).toBe(true);
   });
 });
 
-describe("guideSteps (Built for Shopify: at most 5 tasks; Mannon shows 4)", () => {
+describe("guideSteps (Built for Shopify: at most 5 tasks)", () => {
   const everything = { ...BASE, catalogs: true, credit: true, tax: true, i18n: true, payments: true, erp: true, accounting: true, reps: true, catalogSharing: true, growthTier: true, scaleTier: true };
 
-  it("never shows more than 4 tasks, core path first", () => {
+  it("never shows more than 5 tasks, core path first", () => {
     const steps = guideSteps(setupSteps(everything));
-    expect(SETUP_GUIDE_MAX).toBe(4);
-    expect(steps.map((s) => s.id)).toEqual(["storefront", "buyer", "quote", "plan"]);
+    expect(SETUP_GUIDE_MAX).toBe(5);
+    expect(steps.map((s) => s.id)).toEqual(["readiness", "practice", "storefront", "quote", "plan"]);
   });
 
-  it("fills a spare slot with an optional step when the button feature is off", () => {
+  it("fills the spare slot with Invite your first buyer when the button feature is off", () => {
     const steps = guideSteps(setupSteps({ ...everything, quoteWidget: false }));
-    expect(steps).toHaveLength(4);
-    expect(steps.map((s) => s.id).slice(0, 3)).toEqual(["buyer", "quote", "plan"]);
-    expect(steps[3].optional).toBe(true);
+    expect(steps).toHaveLength(5);
+    expect(steps.map((s) => s.id)).toEqual(["readiness", "practice", "quote", "plan", "buyer"]);
   });
 });
 

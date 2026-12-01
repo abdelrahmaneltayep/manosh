@@ -1,3 +1,4 @@
+import { isPracticeCompany } from "../lib/onboarding";
 import prisma from "../db.server";
 import { captureException } from "../lib/sentry.server";
 import { isPositivePrice, sendBlockedReason, type QuoteAdjustments } from "../lib/quote-adjustments";
@@ -38,7 +39,7 @@ export async function sendQuoteForShop(params: {
 }): Promise<SendQuoteResult> {
   const quote = await prisma.quote.findFirst({
     where: { id: params.quoteId, company: { shop: { shopifyDomain: params.shopDomain } } },
-    include: { lines: true },
+    include: { lines: true, company: { select: { shopifyCompanyId: true } } },
   });
   if (!quote) return { ok: false, reason: "not-found", error: "This quote couldn’t be found." };
 
@@ -61,8 +62,10 @@ export async function sendQuoteForShop(params: {
   if (zeroCustom) return { ok: false, reason: "price", error: `Set a price above 0 for “${zeroCustom.title}” before sending.` };
 
   // Shopify calculates the totals for exactly what is about to be sent.
-  const linked = await ensureBuyerCompanyLink(params.admin, quote.buyerId);
-  if (!linked.ok) {
+  // The setup guide's practice quote has no Shopify company: Shopify prices it without one.
+  const practice = isPracticeCompany(quote.company.shopifyCompanyId);
+  const linked = practice ? null : await ensureBuyerCompanyLink(params.admin, quote.buyerId);
+  if (linked && !linked.ok) {
     return { ok: false, reason: "shopify", error: `Shopify can’t calculate this quote’s totals yet, so it wasn’t sent. ${linked.merchantMessage}` };
   }
   let totals: DraftOrderTotals;
@@ -72,7 +75,7 @@ export async function sendQuoteForShop(params: {
       buildDraftOrderInput({
         currencyCode: params.currencyCode,
         poReference: quote.poReference,
-        purchasingEntity: linked.link,
+        purchasingEntity: linked?.link ?? null,
         lines: final.map((f) => ({ variantId: f.line.variantId, quantity: f.quantity, price: f.price })),
         adjustments: params.adjustments,
       }),

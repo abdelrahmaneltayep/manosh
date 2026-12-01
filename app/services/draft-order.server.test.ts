@@ -24,7 +24,7 @@ describe("buildDraftOrderInput (pure)", () => {
       lines: [{ variantId: "gid://v/1", quantity: 4, price: "8.75" }],
     });
 
-    expect(input.purchasingEntity.purchasingCompany).toEqual({
+    expect(input.purchasingEntity!.purchasingCompany).toEqual({
       companyId: "gid://shopify/Company/1",
       companyLocationId: "gid://shopify/CompanyLocation/2",
       companyContactId: "gid://shopify/CompanyContact/3",
@@ -49,7 +49,7 @@ describe("buildDraftOrderInput (pure)", () => {
       },
       lines: [{ variantId: "v", quantity: 1, price: "1.00" }],
     });
-    expect(input.purchasingEntity.purchasingCompany.companyContactId).toBeUndefined();
+    expect(input.purchasingEntity!.purchasingCompany.companyContactId).toBeUndefined();
     expect(input.poNumber).toBeUndefined();
     expect(input.paymentTerms).toBeUndefined();
   });

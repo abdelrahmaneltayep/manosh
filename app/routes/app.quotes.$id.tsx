@@ -89,6 +89,8 @@ import { quoteStatusBadge } from "../lib/quote-status";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 import type { loader as totalsLoader } from "./app.quote-totals.$id";
 import { upgradeUrl } from "../lib/upgrade";
+import { isPracticeCompany } from "../lib/onboarding";
+import { recordPracticeSent } from "../services/onboarding.server";
 import { TEMPLATE_INFO } from "../lib/notification-templates";
 
 const IS_TEST = process.env.NODE_ENV !== "production";
@@ -179,6 +181,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       internalNote: quote.internalNote,
       status: quote.status,
       companyName: quote.company.name,
+      practice: isPracticeCompany(quote.company.shopifyCompanyId),
       buyerEmail: quote.buyer.email,
       createdAt: quote.createdAt,
       expiresAt: quote.expiresAt,
@@ -429,6 +432,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       if (!sent.ok) {
         if (sent.reason === "not-found") throw new Response("Quote not found", { status: 404 });
         return { ok: false as const, kind: "quote" as const, error: sent.error };
+      }
+      // The setup guide's practice quote: record the step (sample buyer, no email).
+      const owner = await prisma.quote.findUnique({ where: { id: quoteId }, select: { company: { select: { shopId: true, shopifyCompanyId: true } } } });
+      if (owner && isPracticeCompany(owner.company.shopifyCompanyId)) {
+        await recordPracticeSent(owner.company.shopId, quoteId);
+        return {
+          ok: true as const,
+          kind: "quote" as const,
+          message: "Practice quote sent. With a real buyer, you'd now copy their sign-in link and send it to them; they accept on your payment terms and it becomes a Shopify draft order. Go back to Home for the next step.",
+        };
       }
       // Email the buyer the quote with a sign-in link. When it doesn't go out
       // (no sender connected, or the send failed) the merchant gets the link
@@ -711,6 +724,11 @@ export default function QuoteDetail() {
         </Modal.Section>
       </Modal>
       <BlockStack gap="400">
+        {quote.practice && (
+          <Banner tone="info" title="This is a practice quote" action={{ content: "Back to setup guide", url: "/app" }}>
+            <p>A sample buyer asked for your own products. Change a price, then Send quote to see the whole flow. Nothing reaches a real buyer, it can't become an order, and it's deleted after 24 hours.</p>
+          </Banner>
+        )}
         {quoteAction && !quoteAction.ok && (
           <Banner tone="critical" title="Couldn’t update this quote">
             <p>{quoteAction.error}</p>
