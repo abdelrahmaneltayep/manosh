@@ -13,6 +13,7 @@ import {
 } from "./onboarding.server";
 import { listQuotesForShop } from "./quote-inbox.server";
 import { sendQuoteForShop } from "./quote-send.server";
+import { getDashboardMetrics } from "./dashboard.server";
 import type { AdminGraphqlClient } from "./draft-order.server";
 
 const hasDb = Boolean(process.env.DATABASE_URL);
@@ -143,6 +144,17 @@ describe.skipIf(!hasDb)("onboarding (DB)", () => {
     expect(sent.ok).toBe(true);
     expect(queries).toHaveLength(1); // only draftOrderCalculate, no customers/company lookup
     expect(queries[0].input && "purchasingEntity" in queries[0].input).toBe(false);
+  });
+
+  it("leaves practice quotes out of Home metrics, before and after the sweep", async () => {
+    const shop = await seedShop();
+    const started = await startPracticeQuote(DOMAIN, fakeAdmin(PRODUCTS));
+    expect(started.ok).toBe(true);
+    expect((await getDashboardMetrics(shop.id)).quotesSent).toBe(0);
+    await prisma.company.updateMany({ where: { shopifyCompanyId: { startsWith: "practice:" } }, data: { createdAt: new Date(Date.now() - 25 * 3600e3) } });
+    await sweepPractice(shop.id);
+    const after = await getDashboardMetrics(shop.id);
+    expect([after.quotesSent, after.hasActivity]).toEqual([0, false]);
   });
 
   it("separates practice sends from real quotes", async () => {

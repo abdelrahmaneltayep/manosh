@@ -676,7 +676,7 @@ export default function QuoteDetail() {
         ? [{ content: copy.quotePdfAction, onAction: () => post("pdf-email"), disabled: submitting }]
         : []
       : [{ content: copy.quotePdfAction, onAction: () => post("buyer-link"), disabled: submitting }]),
-    ...(quoteOpsEnabled
+    ...(quoteOpsEnabled && !quote.practice
       ? [{ content: "Duplicate quote", onAction: () => post("duplicate"), disabled: submitting }]
       : []),
     ...(!isTerminal

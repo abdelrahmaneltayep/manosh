@@ -1,3 +1,5 @@
+import { PRACTICE_COMPANY_PREFIX } from "../lib/onboarding";
+import { practiceQuoteIds } from "./onboarding.server";
 import type { EventType, QuoteStatus } from "@prisma/client";
 import prisma from "../db.server";
 import { EXPIRING_SOON_DAYS } from "../lib/dashboard";
@@ -143,7 +145,7 @@ export async function getDashboardMetrics(
   const windowDays = options.expiringSoonDays ?? EXPIRING_SOON_DAYS;
   const windowEnd = new Date(now.getTime() + windowDays * DAY_MS);
 
-  const [events, orderedQuotes, expiring] = await Promise.all([
+  const [allEvents, orderedQuotes, expiring, practice] = await Promise.all([
     prisma.event.findMany({
       where: { shopId, type: { in: AGGREGATED_TYPES } },
       select: { type: true, entityId: true, createdAt: true },
@@ -155,7 +157,7 @@ export async function getDashboardMetrics(
     }),
     prisma.quote.findMany({
       where: {
-        company: { shopId },
+        company: { shopId, NOT: { shopifyCompanyId: { startsWith: PRACTICE_COMPANY_PREFIX } } },
         status: { in: ["SUBMITTED", "COUNTERED"] },
         // Only quotes still to expire. A quote already past its date (waiting for
         // the expiry sweep to mark it) is not "expiring soon".
@@ -170,7 +172,10 @@ export async function getDashboardMetrics(
         company: { select: { name: true } },
       },
     }),
+    practiceQuoteIds(shopId),
   ]);
+  // The setup guide's practice quotes aren't real business: leave them out.
+  const events = allEvents.filter((e) => !e.entityId || !practice.has(e.entityId));
 
   const countOf = (type: EventType) =>
     events.reduce((n, e) => (e.type === type ? n + 1 : n), 0);

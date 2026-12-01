@@ -30,7 +30,7 @@ The research (eight practices, with Mobbin references) and a clickable prototype
   for two of the store's own active products at 24 and 12 units. Opening it again reopens the same quote.
 - Pricing and sending skip the Shopify company link: Shopify calculates the draft order without a
   purchasing company (`purchasingEntity` is omitted). Email is not sent; the page says what a real buyer would get.
-- A practice quote can't be converted to an order. Practice data older than 24 hours is deleted when
+- A practice quote can't be converted to an order or duplicated, and Home metrics and Analytics leave it out (`PRACTICE_QUOTE_STARTED` keeps its id after the sweep). Practice data older than 24 hours is deleted when
   the merchant next starts a practice quote (`sweepPractice`).
 
 ## Not in scope

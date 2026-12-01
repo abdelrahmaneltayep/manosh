@@ -149,6 +149,7 @@ export async function startPracticeQuote(shopDomain: string, admin: AdminGraphql
   });
   const buyer = await prisma.buyer.create({ data: { companyId: company.id, email: demoBuyerEmail(), name: DEMO_BUYER_NAME, status: "ACTIVE" } });
   const quote = await submitQuote({ companyId: company.id, buyerId: buyer.id, lines, expiryDays: 1, now });
+  await appendEvent({ shopId: shop.id, type: "PRACTICE_QUOTE_STARTED", entityType: "Quote", entityId: quote.id });
   return { ok: true, quoteId: quote.id };
 }
 
@@ -164,6 +165,18 @@ export async function sweepPractice(shopId: string, now = new Date()): Promise<n
     where: { shopId, shopifyCompanyId: { startsWith: PRACTICE_COMPANY_PREFIX }, createdAt: { lt: cutoff } },
   });
   return res.count;
+}
+
+/**
+ * Ids of every practice quote this shop has had: recorded ones (kept after the
+ * 24-hour sweep) plus any still on a practice company. Metrics leave these out.
+ */
+export async function practiceQuoteIds(shopId: string): Promise<Set<string>> {
+  const [events, live] = await Promise.all([
+    prisma.event.findMany({ where: { shopId, type: { in: ["PRACTICE_QUOTE_STARTED", "PRACTICE_QUOTE_SENT"] } }, select: { entityId: true } }),
+    prisma.quote.findMany({ where: { company: { shopId, shopifyCompanyId: { startsWith: PRACTICE_COMPANY_PREFIX } } }, select: { id: true } }),
+  ]);
+  return new Set([...events.map((e) => e.entityId).filter((id): id is string => !!id), ...live.map((q) => q.id)]);
 }
 
 /** Practice sends, and real (non-practice) quotes sent. */

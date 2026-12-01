@@ -1,3 +1,4 @@
+import { PRACTICE_COMPANY_PREFIX } from "../lib/onboarding";
 import prisma from "../db.server";
 import {
   computeKpis,
@@ -35,7 +36,8 @@ interface BuiltRecords {
 /** Load quotes since `since` and turn them into analytics records. */
 async function buildRecords(shopId: string, since: Date): Promise<BuiltRecords> {
   const quotes = await prisma.quote.findMany({
-    where: { company: { shopId }, createdAt: { gte: since } },
+    // The setup guide's practice quotes aren't real business: leave them out.
+    where: { company: { shopId, NOT: { shopifyCompanyId: { startsWith: PRACTICE_COMPANY_PREFIX } } }, createdAt: { gte: since } },
     include: { lines: true, company: { select: { id: true, name: true } } },
   });
 
