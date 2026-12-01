@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import prisma from "../db.server";
 import {
   BUYER_COMPANY_LINK_QUERY,
+  COMPANY_NAME_QUERY,
   buyerLinkMessages,
   ensureBuyerCompanyLink,
   exactEmailQuery,
@@ -118,16 +119,23 @@ describe.skipIf(!hasDb)("ensureBuyerCompanyLink (DB)", () => {
     expect((await prisma.company.findUniqueOrThrow({ where: { id: named.company.id } })).name).toBe("Acme Kitchens");
   });
 
-  it("a linked buyer whose company is still named by email is looked up once more for the name", async () => {
+  it("a linked buyer whose company is still named by email: name read by company id, stored link kept", async () => {
     const { buyer, company } = await seed({ companyGid: "gid://shopify/Company/20", contact: "gid://shopify/CompanyContact/2", location: "gid://shopify/CompanyLocation/200", name: "jo@acme.example" });
-    const calls: Array<{ query: string }> = [];
-    const r = await ensureBuyerCompanyLink(fakeAdmin(lookup([profile("2", "20", "Acme Supply Co.", ["200"])]), calls), buyer.id);
-    expect(r.ok && r.link.companyId).toBe("gid://shopify/Company/20");
-    expect(calls).toHaveLength(1);
+    const calls: Array<{ query: string; id?: unknown }> = [];
+    const r = await ensureBuyerCompanyLink(fakeAdmin({ company: { name: "Acme Supply Co." } }, calls), buyer.id);
+    expect(r).toEqual({ ok: true, linkedNow: false, link: { companyId: "gid://shopify/Company/20", companyLocationId: "gid://shopify/CompanyLocation/200", companyContactId: "gid://shopify/CompanyContact/2" } });
+    expect(calls.map((c) => c.query)).toEqual([COMPANY_NAME_QUERY]);
     expect((await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).name).toBe("Acme Supply Co.");
-    // Named now: the next call uses the stored link without asking Shopify.
+    // Named now: the next call doesn't ask Shopify.
     await ensureBuyerCompanyLink(fakeAdmin({}, calls), buyer.id);
     expect(calls).toHaveLength(1);
+  });
+
+  it("keeps working on the stored link when Shopify can't give the company name", async () => {
+    const { buyer, company } = await seed({ companyGid: "gid://shopify/Company/20", contact: "gid://shopify/CompanyContact/2", location: "gid://shopify/CompanyLocation/200", name: "jo@acme.example" });
+    const r = await ensureBuyerCompanyLink(fakeAdmin({ company: null }, []), buyer.id);
+    expect(r.ok && r.link.companyId).toBe("gid://shopify/Company/20");
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).name).toBe("jo@acme.example");
   });
 
   it("keeps the placeholder when another company row already holds the Shopify company", async () => {

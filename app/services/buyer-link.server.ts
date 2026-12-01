@@ -133,7 +133,8 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
   // email; once Shopify says which company they buy for, show its name.
   const placeholderName = buyer.company.name.trim().toLowerCase() === buyer.email.trim().toLowerCase();
 
-  if (knownCompany && buyer.shopifyContactId && buyer.shopifyCompanyLocationId && !placeholderName) {
+  if (knownCompany && buyer.shopifyContactId && buyer.shopifyCompanyLocationId) {
+    if (placeholderName) await nameCompanyFromShopify(admin, buyer.company.id, knownCompany);
     return { ok: true, linkedNow: false, link: { companyId: knownCompany, companyLocationId: buyer.shopifyCompanyLocationId, companyContactId: buyer.shopifyContactId } };
   }
 
@@ -168,4 +169,24 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
     await prisma.company.update({ where: { id: buyer.company.id }, data: { name } });
   }
   return { ok: true, linkedNow: true, link };
+}
+
+export const COMPANY_NAME_QUERY = `#graphql
+  query MannonCompanyName($id: ID!) { company(id: $id) { name } }
+`;
+
+/**
+ * A linked buyer's company still named after their email (linked before Mannon
+ * took the name): read the name by the stored Shopify company id. Best effort;
+ * the stored link is used whatever happens here.
+ */
+async function nameCompanyFromShopify(admin: AdminGraphqlClient, companyRowId: string, shopifyCompanyId: string): Promise<void> {
+  try {
+    const response = await admin.graphql(COMPANY_NAME_QUERY, { variables: { id: shopifyCompanyId } });
+    const body = (await response.json()) as { data?: { company?: { name?: string | null } | null } };
+    const name = body.data?.company?.name?.trim();
+    if (name) await prisma.company.update({ where: { id: companyRowId }, data: { name } });
+  } catch (error) {
+    console.warn("[buyer-link] couldn't read the company name for %s:", companyRowId, error);
+  }
 }
