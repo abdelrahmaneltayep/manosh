@@ -160,6 +160,10 @@ counter"). Reshoot them with the rules in "Screenshots" above:
 
 Shots 3–6 still match the app.
 
+Reshot on 2026-12-01 from the dev store's sample companies (Harbor Coffee Co.):
+`docs/listing-shots/01-quote-shopify-totals.png` and `02-draft-with-claude.png`
+(1600×900, plus `@2x`), cropped to Mannon's frame on `#F6F5FF`.
+
 **Does saving trigger a review?** Changing the demo store URL on 2026-12-01 didn't.
 Shopify may review listing text or screenshots it considers significant; the app stays
 live while it does.
