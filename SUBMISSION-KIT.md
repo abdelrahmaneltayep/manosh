@@ -98,10 +98,11 @@ custom items, Recalculate, "Send quote"); storefront blocks in 6 languages; file
 uploads on quote forms; Set up with Claude on Home; sales-rep discount limits with
 owner approval; credit balances per currency; the demo store link.
 
-**App introduction** (98/100), unchanged:
+**App introduction**: keep the live text (checked 2026-12-01; it is newer than the
+earlier draft and still accurate):
 
 ```
-Quote, counter with Claude, and reorder in one tap. The B2B buying workflow your store is missing.
+Add a Request a Quote button, counter on one screen, and turn the accepted quote into a draft order.
 ```
 
 **App details** (500/500):
@@ -126,7 +127,7 @@ Passwordless buyer portal with one-tap reorder, net terms and invoices
 Accepted quotes become native Shopify draft orders, priced by Shopify
 ```
 
-**App card subtitle** (57/62), unchanged:
+**App card subtitle**: keep the live text. The earlier draft, for reference (57/62):
 
 ```
 B2B quotes and counters with Claude, plus one-tap reorder
