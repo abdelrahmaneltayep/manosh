@@ -1,11 +1,10 @@
 # Scheduled jobs
 
-Mannon has nine background jobs. None of them runs by itself: each is an HTTP route
-that does its work when a scheduler calls it with the shared secret. **If nothing
-calls a route, that feature is silently idle** — no error, no email, no sync.
-
-Checked on 2026-11-23: production answered `503 CRON_SECRET not set`, so no job was
-running. Follow "Turn it on" below.
+Mannon has nine background jobs. Each is an HTTP route that does its work when it is
+called with the shared secret. Since 2026-12-01 they are called by a **timer inside
+the app** (`app/services/scheduler.server.ts`), on the app machine Fly always keeps
+running (`min_machines_running = 1`). Before that, GitHub's scheduled workflow called
+them, and GitHub's scheduler could skip hours (one gap on 2026-11-30 was about 11).
 
 ## The jobs
 
@@ -34,33 +33,39 @@ Responses: `200` with a JSON summary when it ran, `200 {"skipped":"feature-off"}
 its flag is off, `401` for a missing or wrong secret, `503` when the app has no
 `CRON_SECRET`.
 
-## Turn it on
+## How the in-app scheduler works
 
-Three steps, about five minutes. Run the commands on your own machine.
+- On when `MANNON_SCHEDULER = "on"` (fly.toml `[env]`) **and** the app has
+  `CRON_SECRET`. Locally and in tests it stays off.
+- Every minute it checks which groups are due (`app/lib/schedule.ts`):
 
-1. **Create the secret and give it to the app.** This restarts the app once.
+  | Group | When (UTC) | Jobs |
+  |---|---|---|
+  | Hourly | minute 7 of every hour | `quote-expiry`, `followups`, `accounting`, `erp` |
+  | Daily | 06:17 | `reminders`, `payment-reminders`, `tax-reminders`, `analytics` |
+  | Weekly | Monday 07:23 | `reorder-push` |
 
-   ```
-   openssl rand -hex 32
-   fly secrets set CRON_SECRET=<paste the value>
-   ```
+- Before running a group it inserts a `ScheduledRun` row for that slot. The row is
+  unique per (group, slot), so when two app machines are up only one runs it.
+- It calls `POST http://127.0.0.1:$PORT/internal/cron/<job>` on its own machine with
+  the secret, so each job behaves exactly as when GitHub called it (flags, plan gates,
+  idempotency).
+- A slot missed during a restart or deploy still runs if it's recent: within 50
+  minutes for hourly, 6 hours for daily and weekly. Older slots are skipped, never
+  replayed, because `reorder-push` and Monday's digest send on every call.
+- Each run is recorded in `ScheduledRun` (when, which machine, every job's HTTP status
+  and the start of its reply) and logged as one line, for example
+  `[scheduler] hourly 2026-12-01T05:07:00.000Z ok: quote-expiry=200 followups=200 accounting=200 erp=200`.
+  A failed job is logged with `FAILED` and sent to Sentry.
 
-2. **Give the same value to the scheduler.** On GitHub: the repository → Settings →
-   Secrets and variables → Actions → New repository secret, named `CRON_SECRET`.
+**Checking it:** `fly logs -a manosh | grep scheduler`, or in the database:
 
-3. **Run it once by hand.** GitHub → Actions → "Scheduled jobs" → Run workflow →
-   `hourly`. The log prints one line per job, for example
-   `quote-expiry -> HTTP 200 {"ok":true,...,"expired":89}`.
+```
+SELECT "group", slot, ok, summary FROM "ScheduledRun" ORDER BY "startedAt" DESC LIMIT 10;
+```
 
-After that `.github/workflows/scheduled-jobs.yml` calls the jobs by itself:
-
-| Group | When (UTC) | Jobs |
-|---|---|---|
-| Hourly | minute 7 of every hour | `quote-expiry`, `followups`, `accounting`, `erp` |
-| Daily | 06:17 | `reminders`, `payment-reminders`, `tax-reminders`, `analytics` |
-| Weekly | Monday 07:23 | `reorder-push` |
-
-Until the GitHub secret exists the workflow does nothing: it prints a notice and exits.
+**Running a group by hand:** GitHub → Actions → "Scheduled jobs" → Run workflow
+(needs the repository secret `CRON_SECRET`). It no longer runs on its own schedule.
 
 To check a single job from a terminal:
 
@@ -68,16 +73,8 @@ To check a single job from a terminal:
 curl -X POST https://manosh.fly.dev/internal/cron/quote-expiry -H "x-cron-secret: <value>"
 ```
 
-## Things to know about GitHub's scheduler
-
-- Runs can start several minutes late when GitHub is busy. Nothing here needs to be
-  on the minute.
-- GitHub can switch off scheduled workflows in a repository with no activity for 60
-  days, and it emails you when it does. Re-enable it under Actions.
-- A failed job turns the run red and GitHub emails the repository owner.
-- Each run uses about a minute of Actions time: roughly 750 minutes a month in total.
-- Accounting and ERP sync run hourly here to stay inside the free minutes. To sync
-  every 15 minutes, use a scheduler without that limit (below) for those two.
+**Turning it off:** set `MANNON_SCHEDULER = "off"` in fly.toml and deploy; then nothing
+calls the jobs until you run them by hand or use another scheduler.
 
 ## Using a different scheduler
 
@@ -90,5 +87,5 @@ than 200 as a failure worth an alert.
 
 Follow `app/routes/internal.cron.quote-expiry.tsx`: check `CRON_SECRET` first (503 when
 unset, 401 on mismatch), do the work through a service, return a JSON summary, and make
-a second run a no-op. Then add the job to the workflow's group, to this table, to the
+a second run a no-op. Then add the job to its group in `app/lib/schedule.ts` and the workflow, to this table, to the
 QA list in `scripts/qa/suites/platform.mjs` (case C13) and a route test.

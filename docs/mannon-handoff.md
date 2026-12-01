@@ -166,7 +166,7 @@ e2e check, not only a unit test.
 |---|---|
 | Framework | Remix 2 (Shopify Remix template), TypeScript, Vite |
 | Admin UI | Polaris React 12, App Bridge React 4, React 18 |
-| Database | Postgres (Neon) via Prisma 6. 51 migrations |
+| Database | Postgres (Neon) via Prisma 6. 52 migrations |
 | Sessions | Prisma session storage |
 | Auth | Shopify's new embedded auth strategy (token exchange), expiring offline tokens |
 | Shopify API | Admin GraphQL, version 2026-04 |
@@ -291,6 +291,7 @@ the one data step, safe to run twice.
 | 10 | `20261130100000_rep_discount_caps` | 5 | `SalesRep.maxDiscountPct` (default 0), nullable `Quote.repDiscountPct` / `repDiscountState`, two event types |
 | 11 | `20261130110000_credit_limit_currency` | 5 | Nullable `CreditProfile.currency` (the limit's currency; existing limits count in the one currency the company is invoiced in) |
 | 12 | `20261130120000_api_keys` | 5 | New `ApiKey` table (Zapier keys, hash only) |
+| 13 | `20261201100000_scheduled_runs` | 5 | New `ScheduledRun` table (one row per scheduled job run) |
 
 Then, once, after the deploy (safe to repeat): turn open storefront requests from
 known buyers into quotes.
@@ -314,10 +315,11 @@ Nine background jobs exist as routes under `/internal/cron/*`. None runs unless 
 scheduler calls it with the `x-cron-secret` header. `docs/scheduled-jobs.md` lists
 every job, its frequency and what stops if it never runs.
 
-To turn them on: set `CRON_SECRET` with `fly secrets set`, add the same value as a
-GitHub repository secret named `CRON_SECRET`, then run the "Scheduled jobs" workflow
-once by hand. The workflow (`.github/workflows/scheduled-jobs.yml`) already runs hourly
-and exits with a notice until the secret exists.
+Since 2026-12-01 a timer inside the app calls them (`app/services/scheduler.server.ts`,
+`MANNON_SCHEDULER = "on"` in fly.toml, plus the app's `CRON_SECRET`): hourly at minute
+7, daily at 06:17 UTC, weekly on Monday 07:23 UTC, once per slot even with two machines
+(`ScheduledRun` table). Check it with `fly logs -a manosh | grep scheduler`. The GitHub
+workflow (`.github/workflows/scheduled-jobs.yml`) now runs only by hand.
 
 ### 9.4 IP allowlist (Shopify requirement for public apps)
 
@@ -385,8 +387,9 @@ Lessons that still apply:
    store's addresses in Settings › Notifications (filled from the store's contact
    email). Senders not yet logged per quote: approvals, payments, tax, rep and team
    invites (they still send, and report failures to the merchant where they did).
-2. **Scheduled jobs are off** in production (section 9.3), and the latest build is not
-   deployed (section 1).
+2. **Scheduled jobs** run on the in-app timer from the deploy after 2026-12-01
+   (section 9.3). GitHub's schedule must be off on the default branch so jobs don't run
+   twice (the workflow there still has the old schedule until that branch is updated).
 3. **The Free plan path is untested on a real store.** It is unknown whether choosing
    Free on Shopify's plan page yields a subscription the app can read. The app also
    accepts `plan_handle=free` on return from Shopify as a fallback. Test: choose Free

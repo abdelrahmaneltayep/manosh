@@ -1580,6 +1580,22 @@ enum QuoteSource {
   IMPORT
 }
 
+// One row per scheduled job run (in-app scheduler). The unique (group, slot)
+// makes sure a run happens once even when two app machines are up.
+model ScheduledRun {
+  id         String    @id @default(cuid())
+  group      String // hourly | daily | weekly
+  slot       DateTime // when it was due
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  ok         Boolean?
+  summary    Json? // per job: HTTP status and a short body
+  machine    String? // FLY_MACHINE_ID that ran it
+
+  @@unique([group, slot])
+  @@index([startedAt])
+}
+
 // Phase 5 — a key a store makes to connect Zapier (and, later, its own API
 // calls). Only the hash is stored; the key is shown once when it's made.
 model ApiKey {

@@ -12,6 +12,8 @@ primary_region = "fra"
 # full production feature set for the App Store listing, so they are all on.
 # To ship a feature dark, flip its value to "false" here and redeploy.
 [env]
+  # Background jobs run on a timer inside the app (app/services/scheduler.server.ts).
+  MANNON_SCHEDULER = "on"
   MANNON_FF_PLAN_V3 = "true"
   MANNON_FF_AI_QUOTE = "true"
   MANNON_FF_MAKE_AN_OFFER = "true"

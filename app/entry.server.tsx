@@ -9,6 +9,7 @@ import { isbot } from "isbot";
 import { addDocumentResponseHeaders } from "./shopify.server";
 import { initSentry, captureException } from "./lib/sentry.server";
 import { initAnalytics } from "./lib/analytics.server";
+import { startScheduler } from "./services/scheduler.server";
 
 export const streamTimeout = 5000;
 
@@ -16,6 +17,8 @@ export const streamTimeout = 5000;
 // funnel sink (PostHog). Both no-op unless their env vars are set.
 void initSentry();
 void initAnalytics();
+// Background jobs on a timer in the app (MANNON_SCHEDULER=on in fly.toml).
+startScheduler();
 
 /**
  * Remix's server-side error hook — every loader/action/render error lands here.
