@@ -78,9 +78,9 @@ describe.skipIf(!hasDb)("ensureBuyerCompanyLink (DB)", () => {
     await prisma.$disconnect();
   });
 
-  async function seed(opts: { companyGid: string; contact?: string | null; location?: string | null }) {
+  async function seed(opts: { companyGid: string; contact?: string | null; location?: string | null; name?: string }) {
     const shop = await prisma.shop.create({ data: { shopifyDomain: "link.myshopify.com" } });
-    const company = await prisma.company.create({ data: { shopId: shop.id, shopifyCompanyId: opts.companyGid, name: "Acme" } });
+    const company = await prisma.company.create({ data: { shopId: shop.id, shopifyCompanyId: opts.companyGid, name: opts.name ?? "Acme" } });
     const buyer = await prisma.buyer.create({
       data: { companyId: company.id, email: "jo@acme.example", shopifyContactId: opts.contact ?? null, shopifyCompanyLocationId: opts.location ?? null },
     });
@@ -105,6 +105,17 @@ describe.skipIf(!hasDb)("ensureBuyerCompanyLink (DB)", () => {
     const b = await prisma.buyer.findUniqueOrThrow({ where: { id: buyer.id } });
     expect([b.shopifyContactId, b.shopifyCompanyLocationId]).toEqual(["gid://shopify/CompanyContact/2", "gid://shopify/CompanyLocation/200"]);
     expect((await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).shopifyCompanyId).toBe("gid://shopify/Company/20");
+  });
+
+  it("names a company filed under the buyer's email after its Shopify company; keeps a name the buyer gave", async () => {
+    const byEmail = await seed({ companyGid: "quote-request:abc", name: "Jo@Acme.example" });
+    await ensureBuyerCompanyLink(fakeAdmin(lookup([profile("2", "20", "Acme Supply Co.", ["200"])]), []), byEmail.buyer.id);
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: byEmail.company.id } })).name).toBe("Acme Supply Co.");
+
+    await prisma.$executeRawUnsafe('TRUNCATE TABLE "Buyer","Company","Shop" RESTART IDENTITY CASCADE');
+    const named = await seed({ companyGid: "quote-request:def", name: "Acme Kitchens" });
+    await ensureBuyerCompanyLink(fakeAdmin(lookup([profile("2", "20", "Acme Supply Co.", ["200"])]), []), named.buyer.id);
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: named.company.id } })).name).toBe("Acme Kitchens");
   });
 
   it("keeps the placeholder when another company row already holds the Shopify company", async () => {

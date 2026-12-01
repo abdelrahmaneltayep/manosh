@@ -119,12 +119,13 @@ export function buyerLinkMessages(
  * yet. A buyer already linked to a real Shopify company costs no API call.
  * Saves the contact + location on the buyer, and replaces a placeholder
  * company id (e.g. `quote-request:…`, `wholesale:…`) with the real Shopify
- * company id when no other company row in the shop already holds it.
+ * company id when no other company row in the shop already holds it. A
+ * company still named after the buyer's email takes the Shopify company name.
  */
 export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId: string): Promise<BuyerLinkResult> {
   const buyer = await prisma.buyer.findUnique({
     where: { id: buyerId },
-    select: { id: true, email: true, shopifyContactId: true, shopifyCompanyLocationId: true, company: { select: { id: true, shopId: true, shopifyCompanyId: true } } },
+    select: { id: true, email: true, shopifyContactId: true, shopifyCompanyLocationId: true, company: { select: { id: true, shopId: true, shopifyCompanyId: true, name: true } } },
   });
   if (!buyer) return { ok: false, reason: "no-customer", ...buyerLinkMessages("no-customer", "this buyer") };
   const knownCompany = isShopifyCompanyGid(buyer.company.shopifyCompanyId) ? buyer.company.shopifyCompanyId : null;
@@ -146,7 +147,7 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
 
   const picked = pickCompanyLink(data, knownCompany);
   if ("problem" in picked) return { ok: false, reason: picked.problem, ...buyerLinkMessages(picked.problem, buyer.email, picked.companyName) };
-  const { link } = picked;
+  const { link, companyName } = picked;
 
   await prisma.buyer.update({
     where: { id: buyer.id },
@@ -155,7 +156,11 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
   if (!knownCompany) {
     const taken = await prisma.company.findFirst({ where: { shopId: buyer.company.shopId, shopifyCompanyId: link.companyId }, select: { id: true } });
     if (!taken) {
-      await prisma.company.update({ where: { id: buyer.company.id }, data: { shopifyCompanyId: link.companyId } }).catch((error) => {
+      // A storefront request without a company name is filed under the buyer's
+      // email; once Shopify says which company they buy for, show its name.
+      const placeholderName = buyer.company.name.trim().toLowerCase() === buyer.email.trim().toLowerCase();
+      const name = placeholderName && companyName?.trim() ? companyName.trim() : undefined;
+      await prisma.company.update({ where: { id: buyer.company.id }, data: { shopifyCompanyId: link.companyId, ...(name ? { name } : {}) } }).catch((error) => {
         console.warn("[buyer-link] kept the placeholder company id for %s:", buyer.company.id, error);
       });
     }
