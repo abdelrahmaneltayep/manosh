@@ -50,4 +50,4 @@ The owner asked Claude to create the store and run the test.
 | Shopify Settings › Apps › Mannon › Billing card | **PASS**: "$0/month · Free" matches the app | `5-free-7-shopify-billing-card.jpg` |
 | Uninstall Mannon from the test store (reason: Testing multiple apps) | Done: "You've successfully uninstalled Mannon" | `5-free-8-uninstalled.jpg` |
 
-The test store itself is kept, so the owner can delete it or reuse it. The account email in the settings sidebar is blacked out in screenshots 7 and 8.
+The test store was then deleted at the owner's request (Dec 1). Shopify said "This dev store has been deleted", and the Dev Dashboard now lists only `mannon-9iu9ewku`. The account email in the settings sidebar is blacked out in screenshots 7 and 8.
