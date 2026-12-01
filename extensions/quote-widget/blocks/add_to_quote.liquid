@@ -8,7 +8,7 @@
   class="mannon-atq"
   data-mannon-capture
   data-shop="{{ shop.permanent_domain }}"
-  data-app-url="{{ block.settings.app_url | default: 'https://manosh.fly.dev' }}"
+  data-app-url="https://manosh.fly.dev"
   {% if product %}
     data-variant-id="gid://shopify/ProductVariant/{{ product.selected_or_first_available_variant.id }}"
     data-sku="{{ product.selected_or_first_available_variant.sku | escape }}"
@@ -42,8 +42,7 @@
   "target": "section",
   "settings": [
     { "type": "text", "id": "label", "label": "Button label", "default": "Add to Quote", "info": "Leave it as “Add to Quote” to show it in each shopper’s language." },
-    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" },
-    { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" }
   ]
 }
 {% endschema %}

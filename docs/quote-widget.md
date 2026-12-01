@@ -11,7 +11,8 @@ The extension lives in `extensions/quote-widget/`:
 
 - `shopify.extension.toml` — a `theme` extension, `block_only`.
 - `blocks/quote_button.liquid` — the app block (button + modal), with block
-  settings (label, accent, advanced app URL).
+  settings (label, accent). It always calls `https://manosh.fly.dev`, the host
+  declared in `shopify.app.toml` `[network_access]`.
 - `assets/quote-widget.{js,css}` — the storefront widget (async, self-scoped).
 
 Deploy with `shopify app deploy`, then in the store: **Online Store → Customize →

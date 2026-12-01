@@ -52,10 +52,13 @@ describe("theme app extension blocks (review 5.1.2)", () => {
     expect(src).toMatch(/<button[^>]*\{% unless request\.design_mode %\}hidden\{% endunless %\}[^>]*data-mannon-pg-cta/);
   });
 
-  it("no block depends on an app URL setting to be filled in", () => {
+  it("every block calls the declared host (shopify.app.toml network_access), with no override setting", () => {
     for (const f of readdirSync(BLOCKS).filter((x) => x.endsWith(".liquid"))) {
-      expect(read(BLOCKS, f), f).toMatch(/data-app-url="\{\{ block\.settings\.app_url \| default: 'https:\/\/manosh\.fly\.dev' \}\}"/);
+      const src = read(BLOCKS, f);
+      expect(src, f).toMatch(/data-app-url="https:\/\/manosh\.fly\.dev"/);
+      expect(src, f).not.toMatch(/app_url/);
     }
+    expect(read(".", "shopify.app.toml")).toMatch(/allowed_sources = \["https:\/\/manosh\.fly\.dev"\]/);
   });
 
   it("the scripts wire the button before any config call and never gate on plan", () => {

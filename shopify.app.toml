@@ -23,7 +23,8 @@ redirect_urls = [
 [network_access]
 # What Mannon loads from or sends requests to on the online store (required by
 # Shopify from Dec 8, 2026). The theme app extension blocks fetch their config
-# and post quote requests and offers to the app (assets/*.js, data-app-url).
+# and post quote requests and offers to the app (assets/*.js, data-app-url, which
+# is fixed to this host in every block).
 # No storefront link sends customers to a Mannon host (redirects go to URLs the
 # merchant sets), so allowed_navigation_hosts is left out.
 allowed_sources = ["https://manosh.fly.dev"]

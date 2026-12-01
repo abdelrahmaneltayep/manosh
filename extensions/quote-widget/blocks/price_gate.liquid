@@ -10,7 +10,7 @@
   class="mannon-pg"
   data-mannon-pg
   data-shop="{{ shop.permanent_domain }}"
-  data-app-url="{{ block.settings.app_url | default: 'https://manosh.fly.dev' }}"
+  data-app-url="https://manosh.fly.dev"
   data-logged-in="{% if customer %}1{% else %}0{% endif %}"
   {% if customer %}data-tags="{{ customer.tags | join: ',' | escape }}"{% endif %}
   {% if product %}
@@ -41,8 +41,7 @@
     { "type": "color", "id": "accent", "label": "CTA colour", "default": "#4F46E5" },
     { "type": "url", "id": "quote_url", "label": "Quote page URL (where the CTA links)" },
     { "type": "text", "id": "price_selector", "label": "Price CSS selector(s) to hide", "default": ".price, .product__price, [data-product-price]" },
-    { "type": "text", "id": "atc_selector", "label": "Add-to-Cart CSS selector(s) to hide", "default": "form[action*='/cart/add'] [type='submit'], .product-form__submit, [name='add'], .shopify-payment-button" },
-    { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
+    { "type": "text", "id": "atc_selector", "label": "Add-to-Cart CSS selector(s) to hide", "default": "form[action*='/cart/add'] [type='submit'], .product-form__submit, [name='add'], .shopify-payment-button" }
   ]
 }
 {% endschema %}

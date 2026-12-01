@@ -9,7 +9,7 @@
   class="mannon-qw"
   data-mannon-qw
   data-shop="{{ shop.permanent_domain }}"
-  data-app-url="{{ block.settings.app_url | default: 'https://manosh.fly.dev' }}"
+  data-app-url="https://manosh.fly.dev"
   data-source="{% if template contains 'cart' %}CART{% else %}PDP{% endif %}"
   {% if product %}
     data-product-title="{{ product.title | escape }}"
@@ -45,8 +45,7 @@
   "target": "section",
   "settings": [
     { "type": "text", "id": "label", "label": "Button label", "default": "Request a Quote", "info": "Leave it as “Request a Quote” to show it in each shopper’s language." },
-    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" },
-    { "type": "url", "id": "app_url", "label": "Mannon app URL (advanced)" }
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#4F46E5" }
   ]
 }
 {% endschema %}
