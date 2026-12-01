@@ -105,6 +105,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     planSelected,
     ...progress,
     readiness,
+    storefrontLive: shop.quoteWidgetEnabled === true && lastRequestAt != null,
     practiceSent: onboarding.practiceSent,
     realQuoteSent: onboarding.realQuoteSent,
     answers,

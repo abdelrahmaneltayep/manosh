@@ -58,6 +58,13 @@ describe("setupSteps (setup guide v2)", () => {
     expect(emailOn.description).toMatch(/gets an email/);
   });
 
+  it("ticks the button step only once a request arrives from the store", () => {
+    const switchedOn = setupSteps({ ...BASE, hasQuoteWidget: true, storefrontLive: false }).find((s) => s.id === "storefront")!;
+    expect(switchedOn.done).toBe(false);
+    expect(switchedOn.description).toMatch(/ticks when the first request comes in/);
+    expect(setupSteps({ ...BASE, hasQuoteWidget: true, storefrontLive: true }).find((s) => s.id === "storefront")!.done).toBe(true);
+  });
+
   it("counts a real quote only (practice sends don't finish the first-quote step)", () => {
     const practiceOnly = setupSteps({ ...BASE, hasSentQuote: true, practiceSent: true, realQuoteSent: false });
     expect(practiceOnly.find((s) => s.id === "quote")!.done).toBe(false);

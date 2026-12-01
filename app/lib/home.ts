@@ -104,6 +104,11 @@ export interface SetupState {
   practiceSent?: boolean;
   /** A real (non-practice) quote was sent. When absent, hasSentQuote is used. */
   realQuoteSent?: boolean;
+  /**
+   * A request has arrived from the storefront, proof the block is on the page.
+   * The button switch is on by default at install, so it can't prove that alone.
+   */
+  storefrontLive?: boolean;
   /** The welcome answers, when given. */
   answers?: OnboardingAnswers | null;
   /** Buyers get an email when a quote is sent (MANNON_FF_EMAIL). */
@@ -171,9 +176,9 @@ export function setupSteps(s: SetupState): SetupStep[] {
       id: "storefront",
       title: "Add Request a Quote to your product page",
       description:
-        "Buyers ask for a quote from any product page. The theme editor opens with the block already placed, and nothing changes until you save." +
+        "Buyers ask for a quote from any product page. The theme editor opens with the block already placed, and nothing changes until you save. This ticks when the first request comes in from your store; try it yourself on a product page." +
         (langs.length ? ` The button also shows in ${langs.map((l) => LANG_NAMES[l]).join(" and ")} when your store uses those languages.` : ""),
-      done: s.hasQuoteWidget,
+      done: s.storefrontLive ?? s.hasQuoteWidget,
       optional: false,
       minutes: "2 min",
       action: { content: "Set up the button", url: "/app/quote-requests?setup=1" },

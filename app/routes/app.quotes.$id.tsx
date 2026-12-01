@@ -648,7 +648,7 @@ export default function QuoteDetail() {
     quoteOpsEnabled &&
     (quote.status === "ACCEPTED" || quote.status === "COUNTERED") &&
     !quote.draftOrderId &&
-    !quote.convertedOrderId;
+    !quote.convertedOrderId && !quote.practice;
   // Ordered: one action, Shopify emails the buyer its invoice (until paid).
   const canSendInvoice = Boolean(quote.draftOrderId) && draftOrder?.status !== "COMPLETED" && !draftOrderUnavailable;
   const payment = paymentStatus(draftOrder);
@@ -1018,6 +1018,7 @@ export default function QuoteDetail() {
               <ShopifyTotals
                 quoteId={quote.id}
                 ordered={quote.status === "ORDERED"}
+                practice={quote.practice}
                 editable={isSubmitted}
                 fields={quoteFields}
                 editor={
@@ -1395,6 +1396,7 @@ function paymentStatus(d: { status: string; invoiceSentAt: string | null; order:
 function ShopifyTotals({
   quoteId,
   ordered,
+  practice = false,
   editable,
   fields,
   editor,
@@ -1402,6 +1404,8 @@ function ShopifyTotals({
 }: {
   quoteId: string;
   ordered: boolean;
+  /** The setup guide's practice quote: Shopify prices it without a company. */
+  practice?: boolean;
   editable: boolean;
   /** The form's current lines and adjustments, priced by Shopify on Recalculate. */
   fields: () => Array<[string, string]>;
@@ -1485,7 +1489,9 @@ function ShopifyTotals({
                     ? "Calculated by Shopify for what’s on this page. Not saved until you send."
                     : ordered
                       ? "Calculated by Shopify."
-                      : "Calculated by Shopify for this buyer’s company location."}
+                      : practice
+                        ? "Calculated by Shopify. A practice buyer has no company, so real quotes may differ (for example tax)."
+                        : "Calculated by Shopify for this buyer’s company location."}
               </Text>
             </BlockStack>
           )}

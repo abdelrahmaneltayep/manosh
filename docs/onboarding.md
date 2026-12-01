@@ -16,7 +16,7 @@ The research (eight practices, with Mobbin references) and a clickable prototype
    |---|---|---|
    | 1 | Check your B2B setup in Shopify | Shopify has a company with a location and a contact (`READINESS_CHECKED`, recorded once) |
    | 2 | Send a practice quote | The practice quote was sent (`PRACTICE_QUOTE_SENT`), or the store already sends real quotes |
-   | 3 | Add Request a Quote to your product page | The button is switched on (unchanged) |
+   | 3 | Add Request a Quote to your product page | The button is on and a request has arrived from the store (the switch is on by default, so it alone proves nothing) |
    | 4 | Answer your first real request | A non-practice quote was sent (`QUOTE_COUNTERED` count minus practice sends) |
    | 5 | Choose a plan | A plan is selected (unchanged) |
 
