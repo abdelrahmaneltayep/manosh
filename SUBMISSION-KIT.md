@@ -87,6 +87,83 @@ The B2B workflow your store is missing: quotes, Claude-drafted counters, net ter
 
 ---
 
+## Listing update — 2026-12-01 (paste-ready)
+
+What changed since the listing went live on 2026-11-23, and the fields to update. Same
+rules as above: no prices outside Pricing, no outcome claims, no comparisons. Email and
+Zapier are switched off, so nothing here mentions them.
+
+New since launch: quote page laid out like a Shopify draft order (discount, shipping,
+custom items, Recalculate, "Send quote"); storefront blocks in 6 languages; file
+uploads on quote forms; Set up with Claude on Home; sales-rep discount limits with
+owner approval; credit balances per currency; the demo store link.
+
+**App introduction** (98/100), unchanged:
+
+```
+Quote, counter with Claude, and reorder in one tap. The B2B buying workflow your store is missing.
+```
+
+**App details** (500/500):
+
+```
+Mannon gives your B2B buyers a buying workflow, not just a cart.
+
+Buyers ask for a quote from your product pages, in their language. You price it on a page laid out like a Shopify draft order, they accept, and it becomes a native draft order on your terms. Every price, tax and total comes from Shopify.
+
+Claude drafts counters and replies, and can set up the app from a plain request. You review and apply; it never acts on its own.
+
+Buyers reorder past orders in one tap from a passwordless portal.
+```
+
+**Features** (5 × ≤ 80):
+
+```
+Add to Quote, Make an Offer and price gate blocks, in 6 storefront languages
+Quote page laid out like a draft order: discount, shipping, custom items
+Draft with Claude: counters, replies and setup, applied only when you say so
+Passwordless buyer portal with one-tap reorder, net terms and invoices
+Accepted quotes become native Shopify draft orders, priced by Shopify
+```
+
+**App card subtitle** (57/62), unchanged:
+
+```
+B2B quotes and counters with Claude, plus one-tap reorder
+```
+
+**Web search title tag** (52/60):
+
+```
+Mannon — B2B Quotes, Net Terms & Reorder for Shopify
+```
+
+**Web search meta description** (152/160):
+
+```
+Quotes from your product pages, Claude-drafted counters, net terms and one-tap reorder. Accepted quotes become Shopify draft orders. Try the demo store.
+```
+
+**Search terms** (Shopify allows 5; the earlier list had 9):
+
+```
+b2b, wholesale, request a quote, net terms, reorder
+```
+
+**Screenshots 1 and 2** show the old quote page ("Totals from Shopify", "Send
+counter"). Reshoot them with the rules in "Screenshots" above:
+
+| # | Screen and state | Headline (in the image) | Alt text |
+|---|---|---|---|
+| 1 | Quote page: product lines, a discount and shipping added, the **Payment** card after **Recalculate** ("Calculated by Shopify for what's on this page") | Price the quote. Shopify calculates the totals. | Quote page with discount, shipping and Shopify-calculated totals |
+| 2 | Same quote after **✦ Draft all lines with Claude**: "Claude suggests …", the message, **Use this price** and the Drafted by Claude note | Claude suggests a counter. You decide what to send. | Claude's suggested counter price and buyer message on a quote |
+
+Shots 3–6 still match the app.
+
+**Does saving trigger a review?** Changing the demo store URL on 2026-12-01 didn't.
+Shopify may review listing text or screenshots it considers significant; the app stays
+live while it does.
+
 ## Pricing details  (Shopify App Pricing — plans are configured in the Partner Dashboard)
 
 Mannon uses **managed pricing**: the four plans below are created under App Pricing in
