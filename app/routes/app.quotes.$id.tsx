@@ -947,7 +947,7 @@ export default function QuoteDetail() {
                     </div>
                   ) : (
                     <BlockStack gap="300">
-                      {lines.map((line) => (
+                      {quote.lines.map((line) => (
                         <InlineStack key={line.id} align="space-between" wrap>
                           <Box minWidth="14rem">
                             <Text as="p" fontWeight="semibold">

@@ -162,10 +162,17 @@ export async function merchant(rec, ctx) {
           if (/Countered|Waiting on buyer|Sent|Ordered/.test(t)) return { status: "INFO", actual: "already sent or ordered" };
           throw new Error("no Send quote button");
         }
+        // The price being sent: the Items list must show it right after sending, without a reload.
+        const firstPrice = f.getByLabel("Unit price").first();
+        const sentPrice = (await firstPrice.count()) ? Number(((await firstPrice.inputValue()) || "").replace(/[^0-9.]/g, "")) : NaN;
         await send.click();
         const done = f.getByText(/Quote sent to|Counter saved/).first();
         await done.waitFor({ timeout: 30000 });
         rec.created.push(`Quote sent on ${quotePath}`);
+        if (sentPrice > 0) {
+          const shown = await f.getByText(`× ${sentPrice.toFixed(2)}`).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+          if (!shown) throw new Error(`Items list doesn't show the sent price ${sentPrice.toFixed(2)} until reload`);
+        }
         return { actual: ((await done.textContent()) || "").trim().slice(0, 80), evidence: await rec.shot(page, "counter-sent") };
       }, fail);
     } else {
