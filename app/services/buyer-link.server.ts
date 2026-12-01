@@ -129,8 +129,11 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
   });
   if (!buyer) return { ok: false, reason: "no-customer", ...buyerLinkMessages("no-customer", "this buyer") };
   const knownCompany = isShopifyCompanyGid(buyer.company.shopifyCompanyId) ? buyer.company.shopifyCompanyId : null;
+  // A storefront request without a company name is filed under the buyer's
+  // email; once Shopify says which company they buy for, show its name.
+  const placeholderName = buyer.company.name.trim().toLowerCase() === buyer.email.trim().toLowerCase();
 
-  if (knownCompany && buyer.shopifyContactId && buyer.shopifyCompanyLocationId) {
+  if (knownCompany && buyer.shopifyContactId && buyer.shopifyCompanyLocationId && !placeholderName) {
     return { ok: true, linkedNow: false, link: { companyId: knownCompany, companyLocationId: buyer.shopifyCompanyLocationId, companyContactId: buyer.shopifyContactId } };
   }
 
@@ -153,17 +156,16 @@ export async function ensureBuyerCompanyLink(admin: AdminGraphqlClient, buyerId:
     where: { id: buyer.id },
     data: { shopifyContactId: link.companyContactId, shopifyCompanyLocationId: link.companyLocationId },
   });
+  const name = placeholderName && companyName?.trim() ? companyName.trim() : undefined;
   if (!knownCompany) {
     const taken = await prisma.company.findFirst({ where: { shopId: buyer.company.shopId, shopifyCompanyId: link.companyId }, select: { id: true } });
     if (!taken) {
-      // A storefront request without a company name is filed under the buyer's
-      // email; once Shopify says which company they buy for, show its name.
-      const placeholderName = buyer.company.name.trim().toLowerCase() === buyer.email.trim().toLowerCase();
-      const name = placeholderName && companyName?.trim() ? companyName.trim() : undefined;
       await prisma.company.update({ where: { id: buyer.company.id }, data: { shopifyCompanyId: link.companyId, ...(name ? { name } : {}) } }).catch((error) => {
         console.warn("[buyer-link] kept the placeholder company id for %s:", buyer.company.id, error);
       });
     }
+  } else if (name && link.companyId === knownCompany) {
+    await prisma.company.update({ where: { id: buyer.company.id }, data: { name } });
   }
   return { ok: true, linkedNow: true, link };
 }

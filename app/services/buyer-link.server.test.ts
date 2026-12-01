@@ -118,6 +118,18 @@ describe.skipIf(!hasDb)("ensureBuyerCompanyLink (DB)", () => {
     expect((await prisma.company.findUniqueOrThrow({ where: { id: named.company.id } })).name).toBe("Acme Kitchens");
   });
 
+  it("a linked buyer whose company is still named by email is looked up once more for the name", async () => {
+    const { buyer, company } = await seed({ companyGid: "gid://shopify/Company/20", contact: "gid://shopify/CompanyContact/2", location: "gid://shopify/CompanyLocation/200", name: "jo@acme.example" });
+    const calls: Array<{ query: string }> = [];
+    const r = await ensureBuyerCompanyLink(fakeAdmin(lookup([profile("2", "20", "Acme Supply Co.", ["200"])]), calls), buyer.id);
+    expect(r.ok && r.link.companyId).toBe("gid://shopify/Company/20");
+    expect(calls).toHaveLength(1);
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: company.id } })).name).toBe("Acme Supply Co.");
+    // Named now: the next call uses the stored link without asking Shopify.
+    await ensureBuyerCompanyLink(fakeAdmin({}, calls), buyer.id);
+    expect(calls).toHaveLength(1);
+  });
+
   it("keeps the placeholder when another company row already holds the Shopify company", async () => {
     const { buyer, company, shop } = await seed({ companyGid: "wholesale:app1" });
     await prisma.company.create({ data: { shopId: shop.id, shopifyCompanyId: "gid://shopify/Company/20", name: "Acme (synced)" } });
