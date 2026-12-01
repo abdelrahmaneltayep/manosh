@@ -5,9 +5,9 @@ Run in the owner's signed-in Chrome. Nothing was saved or deleted in any dashboa
 | # | Task | Status | Evidence |
 |---|---|---|---|
 | 1 | Delete `claude/mannon-qa-fixes` | Done (owner approved) | Not the default branch (default is `claude/mannon-feature-slices-w3epbf`). `git log origin/claude/mannon-slices-11-12..origin/claude/mannon-qa-fixes` shows only `1dbe71e`, whose F4–F8 fixes are covered by `084e0fd` (its test catalog was adopted). |
-| 2 | Demo store URL on the listing | Blocked (sign-in) | The listing is Published and Fully visible. Its Edit button opens a Shopify "Choose an account … to continue to Shopify App Store" page, so it stopped there. |
+| 2 | Demo store URL on the listing | Edited, waiting for the owner's yes to Save (Dec 1) | The listing is Published and Fully visible. Its Edit button opens a Shopify "Choose an account … to continue to Shopify App Store" page, so it stopped there. |
 | 3 | Built for Shopify card | Done (read only) | See below. |
-| 4 | Free plan test on a clean store | Needs the owner | The organization has only one store, `mannon-9iu9ewku`, in both the Dev Dashboard and Organization settings. |
+| 4 | Free plan test on a clean store | **Done (PASS)**, Dec 1 | On a new dev store `mannon-free-test` (Basic, free for dev stores), created at the owner's request. Results are in "Free plan test" below. |
 | 5 | Payouts and tax | Needs the owner | Payouts shows "Add business details" (not done), then "Add payout method", which is locked until business details are added. No business entity exists. There's no separate tax page; Settings has Organization, Users, Partner program, Payouts and Billing. |
 
 ## Built for Shopify (task 3)
@@ -35,6 +35,19 @@ Other items on the card:
 
 Screenshots: `1-bfs-technical-criteria.jpg`, `2-bfs-merchant-utility.jpg`, `3-admin-performance-lcp-inp-28d.jpg`, `4-admin-performance-cls-28d.jpg`.
 
-## Free plan test (task 4)
+## Free plan test (task 4), 2026-12-01
 
-Not run: there's no second development store. No screenshots.
+The owner asked Claude to create the store and run the test.
+
+| Step | Result | Screenshot |
+|---|---|---|
+| Create dev store "Mannon Free Test" (`mannon-free-test.myshopify.com`, Basic dev plan, no test data) | Done | n/a |
+| Install Mannon from Dev Dashboard › Test app | Installed; Home opens with the setup guide ("Choose a plan" not done) | `5-free-1-install.jpg` |
+| Settings › Plan before choosing | "Free plan · 0 of 10 quotes this month", the "You haven't chosen a plan yet" banner, no plan marked Current | `5-free-2-plan-before.jpg` |
+| Choose Free › Shopify's plan page › Select › Approve ("This plan is free. You will not be billed.") | Shopify returned to Mannon Home (`?plan_handle=free`) | `5-free-3-…`, `5-free-4-…` |
+| Home after | **PASS**: no choose-a-plan banner, and the setup guide ticks "Choose a plan" (2 of 4) | `5-free-5-home-after.jpg` |
+| Settings › Plan after | **PASS**: Free marked **Current**, the banner is gone, and "Free plan · 0 of 10 quotes this month" shows the Free quote limit | `5-free-6-plan-current.jpg` |
+| Shopify Settings › Apps › Mannon › Billing card | **PASS**: "$0/month · Free" matches the app | `5-free-7-shopify-billing-card.jpg` |
+| Uninstall Mannon from the test store (reason: Testing multiple apps) | Done: "You've successfully uninstalled Mannon" | `5-free-8-uninstalled.jpg` |
+
+The test store itself is kept, so the owner can delete it or reuse it. The account email in the settings sidebar is blacked out in screenshots 7 and 8.
