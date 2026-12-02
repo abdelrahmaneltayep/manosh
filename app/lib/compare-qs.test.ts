@@ -8,6 +8,8 @@ describe("Mannon vs QS comparison", () => {
     expect(row("Unlimited quotes from").mannon).toBe("$9/month (Starter)");
     expect(row("Free trial on paid plans").mannon).toBe("14 days");
     expect(row("Counter offers").mannon).toContain("$29/month");
+    expect(row("Hide prices / call for price").mannon).toContain("Starter ($9/month)");
+    expect(row("Net terms").mannon).toContain("Growth ($29/month)");
     expect(CHOOSE_MANNON[0]).toBe("You want unlimited quotes for $9 a month.");
   });
 
