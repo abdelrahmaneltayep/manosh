@@ -199,9 +199,9 @@ Read from the Partner Dashboard listing editor on 2026-12-02 (saved 2026-12-01; 
 
 > AI drafts counter offers and replies; nothing is sent until you approve
 
-**Feature 4** (77/80)
+**Feature 4** (73/80) — changed 2026-12-02
 
-> Quotes in Shopify customer accounts, one-tap reorder and net terms for buyers
+> Quotes in Shopify customer accounts, one-tap reorder, net terms on Growth
 
 **Feature 5** (69/80)
 
@@ -230,7 +230,16 @@ Free plan included. Try the demo store.
 
 **Search terms** (5/5): b2b · net terms · request a quote · b2b quote · hide price
 
-**Plan accuracy note (not edited):** net terms are a Growth and Scale feature (buyers choose payment terms at accept; PO numbers work on every plan). These live lines name net terms without a plan: Feature 4, the subtitle, the title tag and the meta description. App details and Features 1–3 don't mention net terms. Feature 3 and the details' "Counter offers" line describe the AI draft, which is also Growth and up.
+**Pricing details › plan features** (40 characters each; read and edited 2026-12-02, Shopify showed "App listing saved" and no review notice):
+
+- Free: Up to 10 quotes per month · Passwordless buyer portal · One-tap reorder of past orders · Priced on native Shopify draft orders · Quick order pad for buyers
+- Starter: Everything in Free · Unlimited quotes & requests · Up to 5 company accounts · 3 custom price lists · Basic quote analytics · **Hide prices for guests or everyone** (added)
+- Growth: Everything in Starter · Draft with Claude: counters & carts · Net terms & deposits · Make an Offer (manual rules) · 25 company accounts, unlimited lists · Full analytics + Claude insights · **Hide prices by tag, product, collection** (added)
+- Scale: Everything in Growth · Unlimited accounts & price lists · Automated offers & pay-what-you-want · Sales-rep portal · Accounting sync · White-label buyer portal · Deal-level analytics
+
+Plan gates these lines follow: net terms and the AI counter on Growth and up (billing-v3.ts `netTerms`, `aiCounter`); price rules on Starter, targeting by tag, product or collection on Growth (plan-features.ts `priceRules`, `priceRuleTargeting`).
+
+**Plan accuracy note (subtitle, title tag and meta description not edited):** net terms are a Growth and Scale feature (buyers choose payment terms at accept; PO numbers work on every plan). Feature 4 now says net terms are on Growth (edited 2026-12-02). These live lines still name net terms without a plan: the subtitle, the title tag and the meta description (left as they are on purpose). App details and Features 1–3 don't mention net terms. Feature 3 and the details' "Counter offers" line describe the AI draft, which is also Growth and up.
 
 ## Pricing details  (Shopify App Pricing — plans are configured in the Partner Dashboard)
 
