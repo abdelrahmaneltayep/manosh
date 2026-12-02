@@ -4,6 +4,7 @@ import { Link, useLoaderData } from "@remix-run/react";
 import { useEffect } from "react";
 
 import { APP_STORE_URL } from "../../lib/app-store";
+import { appJsonLd } from "../../lib/site-facts";
 import { isDemoEnabled } from "../../services/demo.server";
 import { FeaturesBlock, LandingFooter, LandingHeader, useReveal } from "../../components/landing";
 import landingStyles from "../../styles/landing.css?url";
@@ -29,6 +30,8 @@ export const meta: MetaFunction = () => [
     content:
       "Quote, counter with Claude, accept with net terms and reorder in one tap, on Shopify's native B2B draft orders. Try the demo store, no install, no sign-up.",
   },
+  // SoftwareApplication facts for search engines and AI assistants (lib/site-facts).
+  { "script:ld+json": appJsonLd() },
 ];
 
 export const headers: HeadersFunction = () => ({ "Cache-Control": "no-store" });
