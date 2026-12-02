@@ -171,6 +171,67 @@ Shot 6 (mobile buyer portal) added the same day: `docs/listing-shots/06-mobile-r
 Shopify may review listing text or screenshots it considers significant; the app stays
 live while it does.
 
+## Listing — live 2026-12-02
+
+Read from the Partner Dashboard listing editor on 2026-12-02 (saved 2026-12-01; search terms swapped and GA4 Measurement ID G-Y7FH3FRN9H added 2026-12-02). This is what the App Store shows; the 2026-12-01 paste-ready block above is superseded by it.
+
+**App name** (30/30)
+
+> Mannon — B2B Quotes & Reorders
+
+**App card subtitle** (60/62)
+
+> Request a Quote, counter offers, net terms & one-tap reorder
+
+**App introduction** (98/100)
+
+> Add Request a Quote buttons, price B2B quotes on one screen, and turn each yes into a draft order.
+
+**Feature 1** (79/80)
+
+> Request a Quote, Add to Quote, Make an Offer and price-gate blocks, 6 languages
+
+**Feature 2** (78/80)
+
+> Price on one screen: discounts, shipping, custom items, Shopify-calculated tax
+
+**Feature 3** (71/80)
+
+> AI drafts counter offers and replies; nothing is sent until you approve
+
+**Feature 4** (77/80)
+
+> Quotes in Shopify customer accounts, one-tap reorder and net terms for buyers
+
+**Feature 5** (69/80)
+
+> Accepted quotes become native Shopify draft orders, priced by Shopify
+
+**Title tag** (48/60)
+
+> Mannon: B2B Request a Quote, Net Terms & Reorder
+
+**Meta description** (143/160)
+
+> Request a Quote buttons, counter offers on one screen, net terms and one-tap reorder for wholesale buyers. Accepted quotes become draft orders.
+
+**App details** (491/500)
+
+```text
+Wholesale buyers want prices, not a contact form. Mannon turns their requests into orders without email threads.
+
+- Request a Quote: buttons on product and cart pages, in your buyer's language.
+- Counter offers: price on one screen; AI drafts the reply, you approve it.
+- Draft orders: every accepted quote becomes a Shopify draft order with Shopify's own tax and totals.
+- Reorder: buyers see quotes in their customer account and reorder in one tap.
+
+Free plan included. Try the demo store.
+```
+
+**Search terms** (5/5): b2b · net terms · request a quote · b2b quote · hide price
+
+**Plan accuracy note (not edited):** net terms are a Growth and Scale feature (buyers choose payment terms at accept; PO numbers work on every plan). These live lines name net terms without a plan: Feature 4, the subtitle, the title tag and the meta description. App details and Features 1–3 don't mention net terms. Feature 3 and the details' "Counter offers" line describe the AI draft, which is also Growth and up.
+
 ## Pricing details  (Shopify App Pricing — plans are configured in the Partner Dashboard)
 
 Mannon uses **managed pricing**: the four plans below are created under App Pricing in
