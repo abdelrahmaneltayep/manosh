@@ -234,7 +234,7 @@ Free plan included. Try the demo store.
 
 - Free: Up to 10 quotes per month · Passwordless buyer portal · One-tap reorder of past orders · Priced on native Shopify draft orders · Quick order pad for buyers
 - Starter: Everything in Free · Unlimited quotes & requests · Up to 5 company accounts · 3 custom price lists · Basic quote analytics · **Hide prices for guests or everyone** (added)
-- Growth: Everything in Starter · Draft with Claude: counters & carts · Net terms & deposits · Make an Offer (manual rules) · 25 company accounts, unlimited lists · Full analytics + Claude insights · **Hide prices by tag, product, collection** (added)
+- Growth: Everything in Starter · **AI drafts your counters & carts** (reworded 2026-12-04) · Net terms & deposits · Make an Offer (manual rules) · 25 company accounts, unlimited lists · **Full analytics + AI insights** (reworded 2026-12-04) · **Hide prices by tag, product, collection** (added)
 - Scale: Everything in Growth · Unlimited accounts & price lists · Automated offers & pay-what-you-want · Sales-rep portal · Accounting sync · White-label buyer portal · Deal-level analytics
 
 Plan gates these lines follow: net terms and the AI counter on Growth and up (billing-v3.ts `netTerms`, `aiCounter`); price rules on Starter, targeting by tag, product or collection on Growth (plan-features.ts `priceRules`, `priceRuleTargeting`).
@@ -275,11 +275,11 @@ Paste-ready plan descriptions:
 
 **Growth — $29/mo · 14-day trial** (handle `growth`)
 - Everything in Starter
-- Draft with Claude: counters & carts
+- AI drafts your counters & carts
 - Net terms & deposits
 - Make an Offer (manual rules)
 - 25 company accounts, unlimited lists
-- Full analytics + Claude insights
+- Full analytics + AI insights
 
 **Scale — $69/mo · 14-day trial** (handle `scale`)
 - Everything in Growth
