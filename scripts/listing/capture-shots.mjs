@@ -37,7 +37,7 @@ mkdirSync(join(OUT, "raw"), { recursive: true });
 // The shot list, kept in step with SUBMISSION-KIT.md.
 const SHOTS = {
   1: { file: "01-quote-shopify-totals", headline: "Counter each line. Shopify prices the quote.", alt: "Quote page with editable prices and Shopify-calculated totals" },
-  2: { file: "02-draft-with-claude", headline: "Claude suggests a counter. You decide what to send.", alt: "Claude's suggested counter price and buyer message on a quote" },
+  2: { file: "02-draft-with-claude", headline: "AI suggests a counter. You decide what to send.", alt: "AI-suggested counter price and buyer message on a quote" },
   3: { file: "03-buyer-accept", headline: "Buyers accept with a secure link. No password.", alt: "Buyer accepting a countered quote on Net 30 payment terms" },
   4: { file: "04-storefront-blocks", headline: "Quotes and offers from your product pages.", alt: "Product page with Request a Quote and Make an Offer buttons" },
   5: { file: "05-order-pad", headline: "Paste a PO. Claude matches it to your catalog.", alt: "Order pad matching a pasted purchase order to catalog items" },
